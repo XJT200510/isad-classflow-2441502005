@@ -1,0 +1,68 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #EBF4FF
+skinparam usecaseBorderColor #4A7EBB
+skinparam actorBackgroundColor #FFFFFF
+
+left to right direction
+
+actor "学生" as S
+actor "教师" as T
+actor "系统管理员" as A
+actor "GitHub 仓库" as GH <<外部系统>>
+actor "云端数据库" as DB <<外部系统>>
+
+rectangle "ClassFlow 课堂互动系统（v1.1 目标范围）" {
+
+  usecase "导入名单" as UC1
+  usecase "校验名单" as UC2
+  usecase "标记考勤" as UC3
+  usecase "进入课堂" as UC4
+  usecase "校验课堂会话" as UC5
+  usecase "发送弹幕" as UC6
+  usecase "隐藏弹幕" as UC7
+  usecase "发布题目" as UC8
+  usecase "校验教师身份" as UC9
+  usecase "提交答案" as UC10
+  usecase "查看答题统计" as UC11
+  usecase "导出统计 CSV" as UC12
+  usecase "归档课堂数据" as UC13
+  usecase "脱敏处理" as UC14
+  usecase "上传名单到仓库" as UC15
+  usecase "查看审计日志" as UC16
+}
+
+S --> UC4
+S --> UC6
+S --> UC10
+
+T --> UC1
+T --> UC3
+T --> UC4
+T --> UC7
+T --> UC8
+T --> UC11
+T --> UC13
+T --> UC15
+
+A --> UC16
+
+UC1 ..> UC2 : <<include>>
+UC8 ..> UC9 : <<include>>
+UC7 ..> UC9 : <<include>>
+UC11 ..> UC9 : <<include>>
+UC13 ..> UC14 : <<include>>
+UC6 ..> UC5 : <<include>>
+UC10 ..> UC5 : <<include>>
+UC11 ..> UC12 : <<extend>>
+
+UC15 --> GH
+UC13 --> GH
+UC6 --> DB
+UC8 --> DB
+UC10 --> DB
+@enduml
