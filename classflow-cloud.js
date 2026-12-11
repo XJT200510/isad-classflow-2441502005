@@ -14,12 +14,13 @@
     publishableKey: "wbpk_toVO64kJ8hHUM8rxfKeMGi_DJbJQYTwlr8gceOzDv9EeggtRH553m6N",
     sdkLocal: "../vendor/workbuddy-cloud-sdk.global.js",
     sdkCdn: "https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js",
-    teacherCode: "isad-teacher-2026",
     defaultRoom: "ISAD",
     pollMs: 2000
   };
 
   var ID_KEY = "isad_classflow_live_identity_v1";
+  /* 教师口令：不在源码中硬编码，由教师本人在本机设置，仅存 sessionStorage（关闭浏览器即失效） */
+  var TC_KEY = "isad_classflow_teacher_code_v1";
   var state = {
     client: null,
     readyPromise: null,
@@ -81,7 +82,19 @@
     state.identity = null;
     try { localStorage.removeItem(ID_KEY); } catch(e){}
   }
-  function checkTeacherCode(code){ return trim(code) === CFG.teacherCode; }
+  function checkTeacherCode(code){
+    var expected = "";
+    try { expected = sessionStorage.getItem(TC_KEY) || ""; } catch(e){}
+    return !!expected && trim(code) === trim(expected);
+  }
+  function setTeacherCode(code){
+    var v = trim(String(code || ""));
+    if(!v) return false;
+    try { sessionStorage.setItem(TC_KEY, v); return true; } catch(e){ return false; }
+  }
+  function hasTeacherCode(){
+    try { return !!sessionStorage.getItem(TC_KEY); } catch(e){ return false; }
+  }
 
   /* ---------------- 弹幕 ---------------- */
   function sendDanmaku(text){
@@ -195,6 +208,8 @@
     setIdentity: setIdentity,
     clearIdentity: clearIdentity,
     checkTeacherCode: checkTeacherCode,
+    setTeacherCode: setTeacherCode,
+    hasTeacherCode: hasTeacherCode,
     sendDanmaku: sendDanmaku,
     fetchDanmaku: fetchDanmaku,
     hideDanmaku: hideDanmaku,

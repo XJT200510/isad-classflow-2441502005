@@ -9,7 +9,7 @@
 - A4 答题统计增强：选项占比、正确率、CSV 导出、空状态
 - A5 课堂数据入仓：按 xAPI 结构归档为 JSON / JSONL 文本
 
-## [0.3.0] - 2026-12-11
+## [1.1.0] - 2026-12-11
 
 ### Week 14 文档定稿
 - **D1 规划与可行性**：6 条痛点按基线代码逐条校准（含行号与复现路径），修正"去重/占比/轮询去重其实已存在"的描述偏差；经济维度按教材 2.3 算法核算，回收期约 0.83 学年
@@ -20,6 +20,7 @@
 ### 安全
 - 移除 `vendor/workbuddy-cloud-sdk.global.js`（含课程组平台 AppID），重写历史并加入 `.gitignore`，修复 GitHub Secret Scanning 告警
 - 新增 `vendor/README.md` 说明该 SDK 的来源、不入库原因与获取方式
+- **教师口令移出源码**：删除 `CFG.teacherCode` 常量，`checkTeacherCode` 改读本机 `sessionStorage`，新增 `setTeacherCode()` / `hasTeacherCode()`；教师端提供「在本机设置教师口令」入口；全仓库 `grep "isad-teacher"` 结果为 0
 
 ### 验证
 - `node --check classflow.js` / `classflow-cloud.js` / `app.js` — 全部通过

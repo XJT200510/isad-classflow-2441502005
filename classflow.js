@@ -871,22 +871,34 @@
       '</select></label>' +
       '<label class="cf-field"><span>课堂号</span><input id="cfLiveRoom" type="text" maxlength="24" value="' + esc(cloud().config.defaultRoom) + '" placeholder="ISAD"></label>' +
       '<label class="cf-field"><span>昵称 / 姓名</span><input id="cfLiveName" type="text" maxlength="40" placeholder="例如：张三"></label>' +
-      '<div id="cfTeacherGate" hidden><label class="cf-field"><span>教师口令</span><input id="cfTeacherCode" type="password" autocomplete="off" placeholder="教师演示口令"></label>' +
-      '<p class="cf-sub">教师口令仅用于本机切换演示角色，不写入云端、不作安全鉴权。</p></div>';
+      '<div id="cfTeacherGate" hidden><label class="cf-field"><span>教师口令</span><input id="cfTeacherCode" type="password" autocomplete="off" placeholder="请输入本机设置的教师口令"></label>' +
+      '<button type="button" class="cf-btn ghost" id="cfSetTeacherCode">在本机设置教师口令</button>' +
+      '<p class="cf-sub">口令不写入源码、不上传云端，仅存于本机 sessionStorage（关闭浏览器即失效）；它是演示用的角色开关，不构成服务端鉴权。</p></div>';
     var foot =
       '<button type="button" class="cf-btn ghost" data-cf-modal="close">取消</button>' +
       '<button type="button" class="cf-btn" data-cf-modal="liveEnter">进入课堂</button>';
     openModal("进入课堂互动", body, foot);
     var role = byId("cfLiveRole");
     role.addEventListener("change", function(){ byId("cfTeacherGate").hidden = role.value !== "teacher"; });
+    var setTc = byId("cfSetTeacherCode");
+    if(setTc){
+      setTc.addEventListener("click", function(){
+        var v = window.prompt("设置本机教师口令（仅本次浏览器会话有效）", "");
+        if(v === null) return;
+        if(!v.trim()){ toast("口令不能为空", "warn"); return; }
+        if(cloud().setTeacherCode(v.trim())) toast("已设置本机教师口令，本次会话内有效");
+        else toast("设置失败：浏览器存储不可用", "warn");
+      });
+    }
   }
   function enterLive(){
     var role = byId("cfLiveRole").value;
     var room = byId("cfLiveRoom").value.trim();
     var name = byId("cfLiveName").value.trim();
     if(!name){ toast("请输入昵称", "warn"); return; }
-    if(role === "teacher" && !cloud().checkTeacherCode(byId("cfTeacherCode").value)){
-      toast("教师口令不正确", "warn"); return;
+    if(role === "teacher"){
+      if(!cloud().hasTeacherCode()){ toast("本机尚未设置教师口令，请先点「在本机设置教师口令」", "warn"); return; }
+      if(!cloud().checkTeacherCode(byId("cfTeacherCode").value)){ toast("教师口令不正确", "warn"); return; }
     }
     cloud().setIdentity(role, room, name);
     startLiveSync();
