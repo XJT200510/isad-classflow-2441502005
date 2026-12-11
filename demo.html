@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClassFlow 独立演示台</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .demo-wrap { max-width: 820px; margin: 40px auto; padding: 0 20px; font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif; }
+    .demo-wrap h1 { font-size: 22px; margin-bottom: 6px; }
+    .demo-wrap .sub { color: #666; font-size: 13px; margin-bottom: 22px; }
+    .demo-card { border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; margin: 12px 0; background: #fafbfc; }
+    .demo-card b { display: block; margin-bottom: 6px; }
+    .demo-card ol { margin: 6px 0 0 18px; padding: 0; font-size: 13px; line-height: 1.9; color: #333; }
+    .demo-tip { font-size: 12px; color: #888; margin-top: 24px; line-height: 1.7; }
+    code { background: #eef1f4; padding: 1px 4px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div class="demo-wrap">
+    <h1>ClassFlow 独立演示台</h1>
+    <div class="sub">本页仅用于功能演示与测试，不依赖数字教材页面；右下角浮层由 <code>classflow.js</code> 自动挂载。</div>
+
+    <div class="demo-card">
+      <b>演示路径一：名单导入</b>
+      <ol>
+        <li>点击右下角「ClassFlow」浮标，打开名单管理</li>
+        <li>粘贴含重复学号、非法学号、缺专业的测试名单</li>
+        <li>观察预览标注与导入汇总</li>
+      </ol>
+    </div>
+
+    <div class="demo-card">
+      <b>演示路径二：云端互动</b>
+      <ol>
+        <li>进入「课堂互动」，输入课堂号与昵称</li>
+        <li>教师端需口令（请在测试环境使用，勿写入任何文件）</li>
+        <li>发弹幕、发题、查看答题统计</li>
+      </ol>
+    </div>
+
+    <div class="demo-card">
+      <b>演示路径三：数据归档</b>
+      <ol>
+        <li>完成一轮互动后，点击「归档」</li>
+        <li>检查生成的 <code>classroom-data/</code> 文件结构与脱敏效果</li>
+      </ol>
+    </div>
+
+    <div class="demo-tip">
+      提示：本页不含教材正文，因此不会加载 <code>images/</code> 下的插图；ClassFlow 功能不受影响。<br>
+      如需查看完整教材，请打开 <a href="html教材/index.html">html教材/index.html</a>。
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script src="classflow-cloud.js"></script>
+  <script src="classflow.js"></script>
+</body>
+</html>
