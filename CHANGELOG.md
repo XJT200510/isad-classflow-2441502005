@@ -22,6 +22,13 @@
 - 新增 `vendor/README.md` 说明该 SDK 的来源、不入库原因与获取方式
 - **教师口令移出源码**：删除 `CFG.teacherCode` 常量，`checkTeacherCode` 改读本机 `sessionStorage`，新增 `setTeacherCode()` / `hasTeacherCode()`；教师端提供「在本机设置教师口令」入口；全仓库 `grep "isad-teacher"` 结果为 0
 
+### 设计依据升级（对照 2025–2026 前沿实践）
+- 归档事件 `result` 段补 `completion` 与 `scaled`：区分「答错」与「未答」，避免正确率虚高（依据 H5P + xAPI 实证做法）
+- 归档触发增加「未归档提醒 + 本地暂存」，避免依赖教师手动点击导致整节课数据丢失
+- `actor.id` 明确遵循 OneRoster `sourcedId` 的稳定键原则（永不复用、可跨学期 join）
+- 统计字段补「完成率」「作答时长」，口径对齐 Caliper Assessment Profile
+- 需求新增 FR-13，测试新增 TC-F-009 / TC-F-010 / TC-S-003，需求与测试覆盖率保持 100%
+
 ### 验证
 - `node --check classflow.js` / `classflow-cloud.js` / `app.js` — 全部通过
 - 本地 `python -m http.server` 下 `demo.html` 浮层挂载正常（截图见 `05-实施成果/`）
