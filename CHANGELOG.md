@@ -9,6 +9,22 @@
 - A4 答题统计增强：选项占比、正确率、CSV 导出、空状态
 - A5 课堂数据入仓：按 xAPI 结构归档为 JSON / JSONL 文本
 
+## [0.3.0] - 2026-12-11
+
+### Week 14 文档定稿
+- **D1 规划与可行性**：6 条痛点按基线代码逐条校准（含行号与复现路径），修正"去重/占比/轮询去重其实已存在"的描述偏差；经济维度按教材 2.3 算法核算，回收期约 0.83 学年
+- **D2 需求分析**：用例图 16 个用例（PlantUML → SVG）、6 条用户故事（Given-When-Then）、12 条 FR、6 条可度量 NFR、RTM 六列全覆盖
+- **D3 总体设计**：体系架构图（五部分 + 三条信任边界）、功能模块结构图（五子系统）、三组技术选型权衡、12 个接口清单
+- 图表统一改用 **PlantUML 导出 SVG** 存放 `docs/figs/`，规避 GitHub 对复杂 Mermaid 的渲染失败
+
+### 安全
+- 移除 `vendor/workbuddy-cloud-sdk.global.js`（含课程组平台 AppID），重写历史并加入 `.gitignore`，修复 GitHub Secret Scanning 告警
+- 新增 `vendor/README.md` 说明该 SDK 的来源、不入库原因与获取方式
+
+### 验证
+- `node --check classflow.js` / `classflow-cloud.js` / `app.js` — 全部通过
+- 本地 `python -m http.server` 下 `demo.html` 浮层挂载正常（截图见 `05-实施成果/`）
+
 ## [1.0.0] - 2026-12-11
 
 ### 基线导入
