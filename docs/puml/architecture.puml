@@ -49,7 +49,7 @@ CF --> VENDOR : 解析 XLSX
 note bottom of CFC
   **信任边界 A**：浏览器 → 云端。
   浏览器声明的身份一律不可信，
-  教师权限须由服务端或 priori 码校验。
+  教师权限须由服务端或一次性码校验。
 end note
 
 note bottom of REPO1
