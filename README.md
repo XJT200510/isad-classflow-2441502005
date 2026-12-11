@@ -21,6 +21,8 @@ python -m http.server 8000
 - 独立演示台：<http://localhost:8000/demo.html>
 - 数字教材入口：<http://localhost:8000/html教材/index.html>
 
+> **运行前须知**：`vendor/workbuddy-cloud-sdk.global.js` 由课程组发放、内含平台 AppID，**不在本仓库分发**（见 `vendor/README.md`）。从基线仓库复制到 `vendor/` 后云端互动可用；缺失时名单、考勤、统计、归档等本地功能不受影响。
+
 > 不要用 `file://` 直接打开，浏览器会对 `fetch` 与模块加载做同源限制。
 
 ## 目录结构

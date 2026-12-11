@@ -1,0 +1,63 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 11
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam ArrowColor #4A5568
+
+title 图 3-2　ClassFlow 功能模块结构
+
+package "名单管理子系统" #EBF4FF {
+  [名单解析\nparseRosterText] as M1
+  [列映射\nguessMapping] as M2
+  [校验与预览\nrenderPreview] as M3
+  [导入确认\nconfirmImport] as M4
+}
+
+package "考勤标记子系统" #F0FFF4 {
+  [状态标记\nopenRoster] as M5
+  [备注编辑] as M6
+  [名单导出\nrosterJson] as M7
+}
+
+package "云端互动子系统" #FFFBEB {
+  [弹幕收发] as M8
+  [题目发布] as M9
+  [轮询同步\npoll] as M10
+}
+
+package "答题评价子系统" #F5F0FF {
+  [作答采集] as M11
+  [统计聚合\nshowStats] as M12
+  [CSV 导出\nexportStatsCsv] as M13
+}
+
+package "系统管理子系统" #FFF5F5 {
+  [身份校验\ncheckTeacherCode] as M14
+  [课堂数据归档\nexportSession] as M15
+  [脱敏处理] as M16
+}
+
+M1 --> M2 : 解析结果
+M2 --> M3 : 列映射
+M3 --> M4 : 校验通过的记录
+M4 --> M7 : 结构化名单
+
+M5 --> M6 : 状态与备注
+M6 --> M7 : 完整名单
+
+M8 --> M10 : 消息流
+M9 --> M10 : 题目流
+M10 --> M11 : 新题目
+
+M11 --> M12 : 答卷集合
+M12 --> M13 : 统计结果
+
+M14 --> M9 : 鉴权通过
+M14 --> M8 : 鉴权通过
+M7 --> M15 : 名单快照
+M12 --> M15 : 统计结果
+M15 --> M16 : 归档前脱敏
+@enduml

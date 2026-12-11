@@ -1,0 +1,66 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 11
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam ArrowColor #4A5568
+
+title 图 3-1　ClassFlow 体系架构与信任边界
+
+package "① 浏览器端\n【不可信：用户可改 JS / DOM】" #FFF5F5 {
+  [classflow.js\n名单·考勤·统计·界面] as CF
+  [classflow-cloud.js\n云端与身份] as CFC
+}
+
+package "② 静态站资源\n【只读·可信】" #F7FAFF {
+  [html教材 / style.css] as STATIC
+  [vendor 本地库\nxlsx·cloud-sdk] as VENDOR
+}
+
+package "③ 云端数据库\n【半可信：依赖 RLS】" #F0FFF4 {
+  database "cf_danmaku" as DB1
+  database "cf_questions" as DB2
+  database "cf_answers" as DB3
+}
+
+package "④ GitHub 仓库\n【需 PAT 写权限】" #FFFBEB {
+  [classroom-data/\n过程数据归档] as REPO1
+  [选课名单.json] as REPO2
+}
+
+package "⑤ 本地存储\n【不可信：明文可读】" #F5F0FF {
+  storage "localStorage\n名单缓存" as LS
+  storage "sessionStorage\n令牌（会话级）" as SS
+}
+
+CF --> CFC
+CFC --> DB1 : 弹幕读写
+CFC --> DB2 : 题目读写
+CFC --> DB3 : 答卷写入
+CF --> LS : 名单/考勤
+CFC --> SS : 令牌
+CF --> REPO2 : Contents API
+CF --> REPO1 : 归档写入
+CF --> STATIC : 加载页面
+CF --> VENDOR : 解析 XLSX
+
+note bottom of CFC
+  **信任边界 A**：浏览器 → 云端。
+  浏览器声明的身份一律不可信，
+  教师权限须由服务端或 priori 码校验。
+end note
+
+note bottom of REPO1
+  **信任边界 B**：浏览器 → GitHub。
+  PAT 存在内存中，是最大暴露面，
+  禁止写入仓库任何文件。
+end note
+
+note bottom of SS
+  **信任边界 C**：本地存储 → 页面。
+  localStorage / sessionStorage
+  可被任意脚本读取，不得放凭据。
+end note
+@enduml

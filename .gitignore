@@ -27,3 +27,6 @@ desktop.ini
 .tmp-*
 tmp/
 _screenshots/
+
+# 课程组发放的第三方 SDK（内含平台 AppID，不由学生仓库分发）
+vendor/workbuddy-cloud-sdk.global.js
