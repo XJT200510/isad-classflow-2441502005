@@ -1,6 +1,6 @@
 # 现场演示 · 我要做的事（清单）
 
-> 配套：`start-demo.bat`、`SUBMISSION.md`、`docs/issue-submission.md`
+> 配套：`start-demo.bat`、`SUBMISSION.md`、`README.md`
 > 原则：**用 mock 模式演示**（不碰线上、不需要网络）；**演示前不要发 Issue**。
 
 ## 0. 出发前（5 分钟）

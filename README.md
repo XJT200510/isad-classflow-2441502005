@@ -34,24 +34,23 @@ python -m http.server 8000            # 或：python demo_launcher.py --mode moc
 ## 目录结构
 
 ```
-├── demo.html                 独立演示台（新增，不依赖教材页面）
-├── index.html                教材跳转页（基线）
-├── style.css                 全局样式（基线）
-├── app.js                    教材交互脚本（基线）
-├── classflow.js              ClassFlow 主逻辑（基线，本次主要改造对象）
-├── classflow-cloud.js        云端互动与身份（基线，本次改造对象）
-├── vendor/                   本地内置第三方库（xlsx、cloud sdk）
-├── html教材/                 九章数字教材页面（基线）
-├── docs/figs/                设计与测试图表
-├── 01-规划与可行性.md         D1
-├── 02-需求分析.md             D2
-├── 03-总体设计.md             D3
-├── 04-详细设计.md             D4
-├── 05-实施成果/               D5（改造后的源文件与运行截图）
-├── 06-测试报告.md             D6
-├── 07-部署交付.md             D7
-├── 08-AI交互过程证明.md       D8（含原始对话索引）
-└── CHANGELOG.md              变更记录
+├── demo.html / demo_launcher.py / start-demo.bat   演示台与一键启动器
+├── index.html / style.css / app.js                 基线页面与样式
+├── classflow.js / classflow-cloud.js               主逻辑与云端互动（改造对象）
+├── vendor/                                         本地内置依赖（xlsx；cloud sdk 不入库）
+├── html教材/                                       九章数字教材页面（基线）
+├── docs/
+│   ├── figs/                                       7 张设计图（SVG，PlantUML 导出）
+│   ├── puml/                                       图源文件（PlantUML）
+│   └── improvement-plan-1218*.md                   前沿学习与改进方案（v2 为执行版，设计依据）
+├── tests/                                          自动化测试：3 个单测 + E2E/彩排/权限脚本 + fixtures + mock 云端
+├── 05-实施成果/                                    差异说明、运行截图、归档样例（含 zip）
+├── 08-AI交互过程证明/                              原始会话记录（50 轮）
+├── 01-规划与可行性.md … 08-AI交互过程证明.md       D1–D8 交付物
+├── SUBMISSION.md                                   最终提交清单与 Issue 正文
+├── DEMO-CHECKLIST.md                               现场演示清单
+├── CHANGELOG.md                                    变更记录（含验证命令与结果）
+└── README.md
 ```
 
 ## 交付物索引
