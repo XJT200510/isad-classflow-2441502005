@@ -74,10 +74,11 @@ D1–D8 全部位于仓库根目录（`01-规划与可行性.md` … `07-部署�
 
 **演示前 0 步（提前做）**
 
-1. 在项目目录起服务：`python -m http.server 8000`，开 `http://localhost:8000/demo.html`
-2. 确认 `vendor/workbuddy-cloud-sdk.global.js` 在位（`tests/harness.html` 的 mock 演示不需要它；真实云端演示需要）
-3. 教师端首次进入先点 **「在本机设置教师口令」**（不设进不去；口令只存本机 sessionStorage）
-4. 摆好两个窗口：A = 教师端，B = 学生端
+1. **双击 `start-demo.bat`** → 按 `1` 选「安全演示（本地 mock）」★推荐（或按 `2` 真实云端，需 `vendor/workbuddy-cloud-sdk.global.js` 在位；缺失时启动器会提示）
+   - 启动器自动：找空闲端口（8000 起，被占用就 8001…）→ 起本地服务 → 自动打开两个标签页（把其中一个拖成独立窗口）
+   - 等价命令行：`python demo_launcher.py --mode mock`；自检：`python demo_launcher.py --selftest`
+2. 教师端首次进入先点 **「在本机设置教师口令」**（任意口令，如 `demo123`；只存本机 sessionStorage）
+3. 摆好两个窗口：A = 教师端，B = 学生端
 
 | 时间 | 环节 | 动作 |
 |---|---|---|
@@ -89,7 +90,7 @@ D1–D8 全部位于仓库根目录（`01-规划与可行性.md` … `07-部署�
 | 4:40–5:30 | 安全 | `node tests/privacy.test.js` 或展示 grep：源码无口令、归档无密钥、无盐哈希查不到 |
 | 5:30–6:00 | 收尾 | 诚实边界：假名化≠匿名化；纯前端校验不构成服务端鉴权；线索是线索不是诊断 |
 
-> 想零风险演示云端流程：用 `http://localhost:8000/tests/harness.html`（本地 mock，不碰线上数据），分镜一致。
+> 想零风险演示云端流程：`start-demo.bat` 选 `1`（等价 `http://localhost:8000/tests/harness.html`，本地 mock，不碰线上数据），分镜一致。
 
 ## 5. 演示后要做的 3 件事
 

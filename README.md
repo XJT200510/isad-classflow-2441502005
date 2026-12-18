@@ -14,12 +14,18 @@
 
 本项目是纯静态站点，无需构建，用任意静态服务器打开即可：
 
+**方式 A：一键启动（推荐，Windows）**——双击 `start-demo.bat`，在菜单里按 `1`（安全演示 / 本地 mock）或 `2`（真实云端演示）。启动器会自动找空闲端口（8000 起）、自动打开两个标签页（教师端 + 学生端）、并检查云端 SDK 是否在位。
+
+**方式 B：手动**——
+
 ```bash
-python -m http.server 8000
+python -m http.server 8000            # 或：python demo_launcher.py --mode mock
 ```
 
-- 独立演示台：<http://localhost:8000/demo.html>
+- 安全演示（本地 mock，不碰线上，双窗口共享状态）：<http://localhost:8000/tests/harness.html>
+- 独立演示台（真实云端）：<http://localhost:8000/demo.html>
 - 数字教材入口：<http://localhost:8000/html教材/index.html>
+- 自检（语法 + 45 条单测）：`python demo_launcher.py --selftest`
 
 > **运行前须知**：`vendor/workbuddy-cloud-sdk.global.js` 由课程组发放、内含平台 AppID，**不在本仓库分发**（见 `vendor/README.md`）。从基线仓库复制到 `vendor/` 后云端互动可用；缺失时名单、考勤、统计、归档等本地功能不受影响。
 
