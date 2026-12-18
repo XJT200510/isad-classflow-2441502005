@@ -38,7 +38,7 @@
 | `classflow.js` | `wilson95()` / `evaluateClues()` / `loadClues()` / `renderClueHtml()` / `clearClue()`（新增） | 学情线索：n ≥ 3、Wilson 上界 < 60%、三档中性措辞、可推翻 | FR-06 ~ FR-09 |
 | `classflow.js` | `beforeunload` 监听（新增） | 教师未归档离开时弹出确认 | FR-13 |
 | `classflow-cloud.js` | `fetchQuestionAnswer()`（新增） | 教师专用取标准答案与选项，避免 `fetchQuestions` 泄露答案 | FR-07 |
-| `classflow.js` | `openDanmakuStage()` / `closeDanmakuStage()` / `stageShoot()`（新增，v1.5） | **课堂弹幕墙**：深色舞台、8 泳道调度、彩色胶囊（首字头像 + 昵称）、LIVE 顶栏（暂停 / 清屏 / 退出 / F 隐藏）、最新上墙条、试发输入（已进课堂时经 `sendDanmaku` 写云端并增量拉取去重，教师端/学生端可见；未进课堂仅本机演示）；有云端身份时 2 秒增量轮询，无身份时本地示例循环 | FR-12（呈现层） |
+| `classflow.js` | `openDanmakuStage()` / `renderStageQ()` / `refreshStageQ()` / `loadStageQuestions()` / `stageShoot()` / `closeDanmakuStage()`（新增，v1.5） | **课堂大屏（题目 + 实时统计 + 弹幕 同屏）**：左侧当前题目与选项实时柱状条（作答 / 正确率 / 完成率 KPI，`‹ ›` 或 `← →` 切题，每 2 秒刷新）；右侧 8 泳道（≤700px 4 泳道）弹幕胶囊 + 最新上墙 + 发送框（`sendDanmaku` 写云端后增量拉取去重）；顶栏 LIVE / 计数 / 暂停 / 清屏 / 退出（F / Esc）；无身份显示空状态不编造演示数据 | FR-12（呈现层） |
 | `classflow.js` | `shoot()` / `pickLane()` / `avatarColor()` / `initialOf()` | 本机飘屏改胶囊（头像 + 昵称 + 内容），7 泳道不重叠；`prefers-reduced-motion` 降级为静态停留 | — |
 | `classflow.js` | `openTeacherPanel()` / `refreshTeacherList()` | 弹幕管理卡片化（头像 / HH:MM / 隐藏 / 已隐藏降权）+ 计数与 全部·可见·已隐藏 筛选 +「打开弹幕墙」入口 | FR-12 |
 | `classflow.js` | `openStudentPanel()` / `sendLive()` / `showIncomingQuestion()` | 发送区加字数计数与快捷弹幕 chips、已发送气泡；答题选项卡片化（字母徽章） | — |

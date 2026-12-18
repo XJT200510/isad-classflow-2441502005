@@ -1108,7 +1108,7 @@
       '<label class="cf-field"><span>正确答案</span><select id="cfQAnswer"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></label>' +
       '<button type="button" class="cf-btn" data-cf-modal="livePublish">发布题目</button>' +
       '<div class="cf-sec-head"><h4 class="cf-h4">弹幕管理</h4>' +
-        '<button type="button" class="cf-btn mini" data-cf-modal="stage">打开弹幕墙</button></div>' +
+        '<button type="button" class="cf-btn mini" data-cf-modal="stage">打开课堂大屏</button></div>' +
       '<div class="cf-dm-bar"><span class="cf-pill" id="cfDmCount">—</span>' +
         '<div class="cf-chips cf-chips-sm">' + ["全部", "可见", "已隐藏"].map(function(k){
           return '<button type="button" class="cf-chip' + ((state.dmFilter || "全部") === k ? " on" : "") + '" data-dm-filter="' + k + '">' + k + "</button>";
@@ -1698,7 +1698,7 @@
       '</div>';
     var foot =
       '<button type="button" class="cf-btn" data-cf-modal="send">发送弹幕</button>' +
-      '<button type="button" class="cf-btn ghost" data-cf-modal="stage">打开弹幕墙</button>' +
+      '<button type="button" class="cf-btn ghost" data-cf-modal="stage">打开课堂大屏</button>' +
       '<button type="button" class="cf-btn ghost" data-cf-modal="stop">关闭弹幕</button>' +
       '<button type="button" class="cf-btn ghost" data-cf-modal="close">关闭面板</button>';
     openModal("课堂弹幕", body, foot);
@@ -1722,45 +1722,53 @@
     });
   }
 
-  /* ---------------- 课堂弹幕墙（大屏舞台） ---------------- */
+  /* ---------------- 课堂大屏（题目 + 实时统计 + 弹幕 一体化） ---------------- */
   function openDanmakuStage(){
     if(byId("cfStage")) return;
     if(state.modal && !state.modal.hidden) closeModal();
     var id = liveIdentity();
     var room = (id && id.room) || (cloud() && cloud().config.defaultRoom) || "ISAD";
     var who = (id && id.nickname) || "本机";
+    var isTeacher = !!(id && id.role === "teacher");
     var host = document.createElement("div");
     host.id = "cfStage";
     host.className = "cf-stage";
     host.setAttribute("role", "dialog");
-    host.setAttribute("aria-label", "课堂弹幕墙");
+    host.setAttribute("aria-label", "课堂大屏：题目与弹幕");
     host.innerHTML =
       '<div class="cf-stage-aurora" aria-hidden="true"></div>' +
       '<header class="cf-stage-hud" id="cfStageHud">' +
         '<span class="cf-stage-live"><i></i>LIVE</span>' +
-        '<b class="cf-stage-title">课堂弹幕墙</b>' +
-        '<span class="cf-stage-meta" id="cfStageMeta">课堂 ' + esc(room) + ' · ' + esc(who) + '</span>' +
-        '<span class="cf-stage-count"><b id="cfStageCount">0</b> 条上墙</span>' +
+        '<b class="cf-stage-title">课堂大屏</b>' +
+        '<span class="cf-stage-meta" id="cfStageMeta">课堂 ' + esc(room) + ' · ' + esc(who) + (id ? "" : " · 未进入课堂") + '</span>' +
+        '<span class="cf-stage-count"><b id="cfStageCount">0</b> 条弹幕</span>' +
         '<span class="cf-stage-actions">' +
-          '<button type="button" data-stage="pause">暂停</button>' +
+          '<button type="button" data-stage="pause">暂停弹幕</button>' +
           '<button type="button" data-stage="clear">清屏</button>' +
           '<button type="button" data-stage="close">退出</button>' +
         '</span>' +
       '</header>' +
-      '<div class="cf-stage-lanes" id="cfStageLanes" aria-hidden="true"></div>' +
-      '<div class="cf-stage-foot">' +
-        '<div class="cf-stage-feed" id="cfStageFeed"><span class="cf-stage-feed-empty">弹幕将在这里实时上墙…</span></div>' +
-        '<form class="cf-stage-send" id="cfStageSend">' +
-          '<input id="cfStageInput" type="text" maxlength="60" autocomplete="off" placeholder="试发一条弹幕（回车上墙）" aria-label="试发弹幕">' +
-          '<button type="submit">上墙</button>' +
-        '</form>' +
+      '<div class="cf-stage-body">' +
+        '<section class="cf-stage-q" id="cfStageQ" aria-label="当前题目与实时统计"><div class="cf-stage-q-empty">加载中…</div></section>' +
+        '<section class="cf-stage-wall" aria-label="弹幕墙">' +
+          '<div class="cf-stage-lanes" id="cfStageLanes" aria-hidden="true"></div>' +
+          '<div class="cf-stage-foot">' +
+            '<div class="cf-stage-feed" id="cfStageFeed"><span class="cf-stage-feed-empty">弹幕将在这里实时上墙…</span></div>' +
+            '<form class="cf-stage-send" id="cfStageSend">' +
+              '<input id="cfStageInput" type="text" maxlength="60" autocomplete="off" placeholder="' + (id ? "发一条弹幕（回车上墙）" : "进入课堂后可发送弹幕") + '" aria-label="发送弹幕"' + (id ? "" : " disabled") + '>' +
+              '<button type="submit"' + (id ? "" : " disabled") + '>上墙</button>' +
+            '</form>' +
+          '</div>' +
+        '</section>' +
       '</div>' +
-      '<p class="cf-stage-tip" id="cfStageTip">F 隐藏控制栏 · Esc 退出</p>';
+      '<p class="cf-stage-tip" id="cfStageTip">← → 切题 · F 隐藏顶栏 · Esc 退出</p>';
     document.body.appendChild(host);
     document.body.classList.add("cf-stage-open");
 
-    var lanesEl = byId("cfStageLanes"), feedEl = byId("cfStageFeed"), cntEl = byId("cfStageCount");
-    var st = { open: true, paused: false, count: 0, lanes: 8, free: [], lastDm: 0, poll: null, demo: null, feed: [], hud: true, onKey: null };
+    var lanesEl = byId("cfStageLanes"), feedEl = byId("cfStageFeed"), cntEl = byId("cfStageCount"), qEl = byId("cfStageQ");
+    var lanesN = (window.matchMedia && window.matchMedia("(max-width:700px)").matches) ? 4 : 8;
+    var st = { open:true, paused:false, count:0, lanes:lanesN, free:[], lastDm:0, poll:null, pull:null, feed:[], hud:true, onKey:null,
+      qs:[], qid:null, qIndex:-1 };
     for(var i = 0; i < st.lanes; i++) st.free.push(0);
     state.stage = st;
 
@@ -1797,30 +1805,110 @@
       while(lanesEl.children.length > 60){ lanesEl.removeChild(lanesEl.firstChild); }
     }
 
+    /* ---- 题目 + 实时统计（与弹幕同屏） ---- */
+    function renderStageQ(q, data){
+      if(!q){
+        qEl.innerHTML = '<div class="cf-stage-q-empty">' +
+          (id ? "暂无已发布题目" : "未进入课堂") +
+          '<span>' + (id ? "教师在「互动」面板发布题目后，这里实时显示题干、选项与作答统计" : "请在教师端进入课堂后打开大屏，题目、统计与弹幕将实时汇聚") + '</span></div>';
+        return;
+      }
+      var letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      var opts = data ? data.opts : parseOptions(q.options);
+      if(!opts.length) opts = ["A", "B", "C", "D"];
+      var total = data ? data.total : 0;
+      var maxCount = data ? Math.max.apply(null, data.counts.concat([1])) : 1;
+      var optsHtml = opts.map(function(o, i){
+        var isAns = data && data.ansIdx !== undefined && i === data.ansIdx;
+        var cnt = data ? data.counts[i] : null;
+        var pct = data && total ? Math.round(cnt * 100 / total) : 0;
+        var w = data && total ? Math.max(0, Math.round(cnt * 100 / maxCount)) : 0;
+        return '<div class="cf-stage-opt' + (isAns ? " is-correct" : "") + '">' +
+          '<span class="cf-stage-opt-key">' + letters.charAt(i) + '</span>' +
+          '<div class="cf-stage-opt-main"><div class="cf-stage-opt-label"><span class="cf-stage-opt-text">' + esc(o) + '</span>' +
+            (data ? '<b>' + cnt + ' 人（' + pct + '%）' + (isAns ? ' ✓' : '') + '</b>' : '') + '</div>' +
+            (data ? '<div class="cf-stage-opt-bar"><i style="width:' + w + '%"></i></div>' : '') + '</div></div>';
+      }).join("");
+      var kpis = data
+        ? '<div class="cf-stage-kpis">' +
+            '<div><span>作答</span><b>' + total + '</b><i>份</i></div>' +
+            '<div><span>正确率</span><b>' + (data.acc !== null ? data.acc + "%" : "—") + '</b></div>' +
+            '<div><span>完成率</span><b>' + (data.completion !== null ? data.completion + "%" : "—") + '</b></div>' +
+          '</div>'
+        : '<p class="cf-stage-q-note">' + (id && !isTeacher ? "实时统计仅教师端可见" : "正在获取作答统计…") + '</p>';
+      qEl.innerHTML = '<div class="cf-stage-q-head"><span class="cf-stage-q-tag">当前题目</span>' +
+          '<span class="cf-stage-q-id">#' + q.id + '</span>' +
+          '<span class="cf-stage-q-pos">' + (st.qIndex + 1) + ' / ' + st.qs.length + '</span>' +
+          '<span class="cf-stage-q-nav">' +
+            '<button type="button" data-stage="prev"' + (st.qIndex <= 0 ? " disabled" : "") + ' aria-label="上一题">‹</button>' +
+            '<button type="button" data-stage="next"' + (st.qIndex >= st.qs.length - 1 ? " disabled" : "") + ' aria-label="下一题">›</button>' +
+          '</span></div>' +
+        '<div class="cf-stage-q-stem">' + esc(q.stem) + '</div>' +
+        '<div class="cf-stage-qopts">' + optsHtml + '</div>' + kpis +
+        '<div class="cf-stage-q-foot">数据每 2 秒自动刷新 · 用 ‹ › 或 ← → 切换题目</div>';
+    }
+    function refreshStageQ(){
+      if(!st.qs.length){ renderStageQ(null, null); return Promise.resolve(); }
+      if(st.qIndex < 0 || st.qIndex >= st.qs.length) st.qIndex = st.qs.length - 1;
+      var q = st.qs[st.qIndex];
+      st.qid = q.id;
+      if(!(id && isTeacher && cloud())){
+        renderStageQ(q, null);
+        return Promise.resolve();
+      }
+      return Promise.all([
+        cloud().fetchAnswers(q.id).catch(function(){ return []; }),
+        cloud().fetchQuestionAnswer(q.id).catch(function(){ return null; })
+      ]).then(function(res){
+        if(!state.stage || state.stage !== st || String(st.qid) !== String(q.id)) return;
+        var rows = res[0] || [], ans = res[1];
+        var opts = parseOptions(q.options);
+        if(!opts.length) opts = ["A", "B", "C", "D"];
+        var counts = opts.map(function(){ return 0; });
+        rows.forEach(function(r){ var i = parseInt(r.choice, 10); if(i >= 0 && i < counts.length) counts[i]++; });
+        var ansIdx = ans ? parseInt(ans.answer_index, 10) : -1;
+        if(isNaN(ansIdx)) ansIdx = -1;
+        var total = rows.length;
+        var correct = (ansIdx >= 0 && ansIdx < counts.length) ? counts[ansIdx] : null;
+        var acc = (correct !== null && total) ? Math.round(correct * 100 / total) : null;
+        var rosterSize = (state.roster && state.roster.学生) ? state.roster.学生.length : 0;
+        var completion = rosterSize ? Math.round(total * 100 / rosterSize) : null;
+        renderStageQ(q, { opts: opts, counts: counts, ansIdx: ansIdx, total: total, acc: acc, completion: completion });
+      });
+    }
+    function loadStageQuestions(){
+      if(!(id && cloud() && id.room)){ renderStageQ(null, null); return Promise.resolve(); }
+      return cloud().fetchQuestions(0).then(function(rows){
+        if(!state.stage || state.stage !== st) return;
+        st.qs = (rows || []).slice().sort(function(a, b){ return a.id - b.id; });
+        var idx = -1;
+        if(st.qid !== null){
+          for(var k = 0; k < st.qs.length; k++){ if(String(st.qs[k].id) === String(st.qid)){ idx = k; break; } }
+        }
+        if(idx < 0) idx = st.qs.length - 1;
+        st.qIndex = idx < 0 ? -1 : idx;
+      }).catch(function(){}).then(refreshStageQ);
+    }
+
     function startSource(){
       if(id && cloud() && id.room){
         var pull = function(first){
           return cloud().fetchDanmaku(first ? 0 : st.lastDm, 100).then(function(rows){
+            if(!state.stage || state.stage !== st) return;
             if(!rows || !rows.length) return;
             rows.forEach(function(r){
               if(r.id <= st.lastDm) return;
               st.lastDm = Math.max(st.lastDm, r.id);
-              if(r.visible !== false && r.content) stageShoot(r.nickname || "同学", r.content, r.nickname === who && id.role === "teacher" ? "teacher" : "");
+              if(r.visible !== false && r.content) stageShoot(r.nickname || "同学", r.content, r.nickname === who && isTeacher ? "teacher" : "");
             });
           }).catch(function(){});
         };
         st.pull = function(){ return pull(false); };
-        pull(true).then(function(){
-          st.poll = setInterval(function(){ pull(false); }, 2000);
-        });
+        pull(true);
+        loadStageQuestions();
+        st.poll = setInterval(function(){ pull(false); loadStageQuestions(); }, 2000);
       } else {
-        var idx = 0;
-        var tick = function(){
-          var m = STAGE_DEMO[idx % STAGE_DEMO.length]; idx++;
-          stageShoot(m[0], m[1], "");
-        };
-        tick(); tick(); tick();
-        st.demo = setInterval(tick, 2400);
+        renderStageQ(null, null);
       }
     }
     startSource();
@@ -1838,32 +1926,28 @@
       }
       else if(a === "pause"){
         st.paused = !st.paused;
-        b.textContent = st.paused ? "继续" : "暂停";
+        b.textContent = st.paused ? "继续弹幕" : "暂停弹幕";
         b.classList.toggle("on", st.paused);
       }
+      else if(a === "prev"){ if(st.qIndex > 0){ st.qIndex--; refreshStageQ(); } }
+      else if(a === "next"){ if(st.qIndex < st.qs.length - 1){ st.qIndex++; refreshStageQ(); } }
     });
     byId("cfStageSend").addEventListener("submit", function(e){
       e.preventDefault();
       var inp = byId("cfStageInput");
       var v = inp.value.trim();
       if(!v) return;
+      if(!id || !cloud()){ toast("请先在教师端进入课堂后再发送弹幕", "warn"); return; }
       inp.value = "";
-      if(st.paused){ toast("弹幕墙已暂停，点「继续」后上墙", "warn"); return; }
-      if(id && cloud() && id.room){
-        // 已进入课堂：先写入云端（与弹幕管理台、学生端共享），再由轮询增量上墙，避免重复
-        cloud().sendDanmaku(v).then(function(){
-          if(st.pull) st.pull();
-          toast("已发送弹幕：同步到弹幕管理台与学生端");
-          inp.focus();
-        }).catch(function(err){
-          toast("发送失败：" + ((err && err.message) || "未知错误"), "warn");
-          inp.focus();
-        });
-      } else {
-        stageShoot(who, v, "");
-        toast("本机演示：已上墙（未进入课堂，未同步到教师端）");
+      if(st.paused){ toast("弹幕已暂停，点「继续弹幕」后上墙", "warn"); return; }
+      cloud().sendDanmaku(v).then(function(){
+        if(st.pull) st.pull();
+        toast("已发送弹幕：同步到弹幕管理台与学生端");
         inp.focus();
-      }
+      }).catch(function(err){
+        toast("发送失败：" + ((err && err.message) || "未知错误"), "warn");
+        inp.focus();
+      });
     });
     st.onKey = function(e){
       if(!state.stage || !state.stage.open) return;
@@ -1874,6 +1958,8 @@
         st.hud = !st.hud;
         host.classList.toggle("hud-off", !st.hud);
       }
+      if(e.key === "ArrowLeft" && st.qIndex > 0){ st.qIndex--; refreshStageQ(); }
+      if(e.key === "ArrowRight" && st.qIndex < st.qs.length - 1){ st.qIndex++; refreshStageQ(); }
     };
     document.addEventListener("keydown", st.onKey);
   }
