@@ -4,7 +4,8 @@
    需要示例题库时，由教师端按钮或测试脚本显式调用 ClassFlowCloud.__loadDemo()。
    不连接任何线上服务。 */
 (function(){
-  var KEY = "cf_mock_state_v1";
+  var KEY = "cf_mock_state_v2";
+  var LEGACY_KEY = "cf_mock_state_v1";
   /* 以 ?fresh=1 打开（一键启动器每次带）：清空上次演示留下的所有 cf_* / isad_classflow_* 键，只清一次并抹掉查询串 */
   try {
     if(/[?&]fresh=1(&|$)/.test(location.search)){
@@ -13,6 +14,15 @@
         if(k && (k.indexOf("cf_") === 0 || k.indexOf("isad_classflow_") === 0)) localStorage.removeItem(k);
       }
       if(window.history && history.replaceState) history.replaceState(null, "", location.pathname);
+    }
+  } catch(e){}
+  /* 旧键（v1）一律丢弃；本键超过 2 小时也视为上一场残留，自动清空 */
+  try {
+    localStorage.removeItem(LEGACY_KEY);
+    var raw0 = localStorage.getItem(KEY);
+    if(raw0){
+      var st0 = JSON.parse(raw0);
+      if(!st0 || !st0.savedAt || (Date.now() - st0.savedAt > 2 * 3600 * 1000)) localStorage.removeItem(KEY);
     }
   } catch(e){}
   var EMPTY = { questions: [], answerIndex: {}, answers: [], danmaku: [] };
@@ -91,7 +101,7 @@
     try { var s = localStorage.getItem(KEY); if(s) return JSON.parse(s); } catch(e){}
     return JSON.parse(JSON.stringify(EMPTY));
   }
-  function save(st){ try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
+  function save(st){ try { st.savedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
   function maxId(arr){ return arr.reduce(function(m, x){ return Math.max(m, x.id); }, 0); }
   function rows(arr){ return arr.map(function(x){ return Object.assign({}, x); }); }
 

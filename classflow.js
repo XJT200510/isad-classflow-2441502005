@@ -569,6 +569,21 @@
           toast("已载入演示题库（5 题 + 20 条作答 + 2 条弹幕，仅本机 mock）");
         }
       }
+      else if(a === "demoReset"){
+        if(cloud() && cloud().__reset){
+          cloud().__reset();
+          state.roster = {课程:"信息系统分析与设计", 更新时间:"", 学生:[]};
+          state.live.lastQ = 0; state.live.lastDm = 0; state.live.currentQ = 0;
+          try {
+            for(var ii = localStorage.length - 1; ii >= 0; ii--){
+              var kk = localStorage.key(ii);
+              if(kk && (kk.indexOf("cf_") === 0 || kk.indexOf("isad_classflow_") === 0)) localStorage.removeItem(kk);
+            }
+          } catch(e){}
+          refreshTeacherList();
+          toast("已清空本场演示数据（题目 / 选项 / 作答 / 弹幕 / 名单）");
+        }
+      }
       else if(a === "statsCsv") exportStatsCsv();
       else if(a === "archive") exportSession();
       else if(a === "save") openUploadModal();
@@ -1102,7 +1117,8 @@
       '<h4 class="cf-h4">已发布题目</h4><div id="cfLiveQuestionList" class="cf-live-list"><div class="cf-empty">加载中…</div></div>' +
       '<h4 class="cf-h4">课堂数据归档</h4><p class="cf-sub">将名单、考勤、弹幕、题目、答卷按 xAPI 结构归档为 6 个 JSON / JSONL 文件；学号经 HMAC-SHA-256 假名化（密钥仅存本机），姓名仅保留姓氏。</p>';
     var foot = '<button type="button" class="cf-btn" data-cf-modal="archive">归档课堂数据</button>' +
-      ((cloud() && cloud().__loadDemo) ? '<button type="button" class="cf-btn ghost mini" data-cf-modal="demoSeed">载入演示题库</button>' : '') +
+      ((cloud() && cloud().__loadDemo) ? '<button type="button" class="cf-btn ghost mini" data-cf-modal="demoSeed">载入演示题库</button>' +
+        '<button type="button" class="cf-btn ghost mini" data-cf-modal="demoReset">清空演示数据</button>' : '') +
       '<button type="button" class="cf-btn ghost" data-cf-modal="close">关闭</button>';
     openModal("课堂互动 · 教师端", body, foot);
     refreshTeacherList();

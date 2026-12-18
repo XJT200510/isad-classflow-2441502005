@@ -22,7 +22,7 @@
       var st = document.getElementById("cfDemoState");
       function refresh(){
         try {
-          var raw = localStorage.getItem("cf_mock_state_v1");
+          var raw = localStorage.getItem("cf_mock_state_v2");
           var d = raw ? JSON.parse(raw) : null;
           st.textContent = d ? ("当前 mock：" + d.questions.length + " 题 / " + d.answers.length + " 条作答 / " + d.danmaku.length + " 条弹幕") : "当前 mock：空";
         } catch(e){ st.textContent = "当前 mock：空"; }
