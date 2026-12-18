@@ -1803,11 +1803,13 @@
           return cloud().fetchDanmaku(first ? 0 : st.lastDm, 100).then(function(rows){
             if(!rows || !rows.length) return;
             rows.forEach(function(r){
+              if(r.id <= st.lastDm) return;
               st.lastDm = Math.max(st.lastDm, r.id);
               if(r.visible !== false && r.content) stageShoot(r.nickname || "同学", r.content, r.nickname === who && id.role === "teacher" ? "teacher" : "");
             });
           }).catch(function(){});
         };
+        st.pull = function(){ return pull(false); };
         pull(true).then(function(){
           st.poll = setInterval(function(){ pull(false); }, 2000);
         });
@@ -1847,8 +1849,21 @@
       if(!v) return;
       inp.value = "";
       if(st.paused){ toast("弹幕墙已暂停，点「继续」后上墙", "warn"); return; }
-      stageShoot(who, v, id && id.role === "teacher" ? "teacher" : "");
-      inp.focus();
+      if(id && cloud() && id.room){
+        // 已进入课堂：先写入云端（与弹幕管理台、学生端共享），再由轮询增量上墙，避免重复
+        cloud().sendDanmaku(v).then(function(){
+          if(st.pull) st.pull();
+          toast("已发送弹幕：同步到弹幕管理台与学生端");
+          inp.focus();
+        }).catch(function(err){
+          toast("发送失败：" + ((err && err.message) || "未知错误"), "warn");
+          inp.focus();
+        });
+      } else {
+        stageShoot(who, v, "");
+        toast("本机演示：已上墙（未进入课堂，未同步到教师端）");
+        inp.focus();
+      }
     });
     st.onKey = function(e){
       if(!state.stage || !state.stage.open) return;

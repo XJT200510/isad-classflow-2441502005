@@ -6,28 +6,28 @@
   "questions": 5,
   "answers": 20,
   "attemptCount": 1,
-  "generatedAt": "2026-12-18T11:56:31.020Z",
+  "generatedAt": "2026-12-18T12:04:07.804Z",
   "pseudonym": {
     "alg": "HMAC-SHA-256",
     "truncatedBits": 40,
-    "keyId": "d5f3aba7",
+    "keyId": "e9a16f27",
     "domain": "ISAD",
     "note": "假名化不是匿名化：密钥仅存教师本机，不入归档、不入仓库"
   },
   "files": [
     {
       "name": "answers.jsonl",
-      "sha256": "be004cb69dea4bbd7ccefb6fd725d22bd7cdf5f5a0f517a1efa8a390266a2c96",
+      "sha256": "56d753257a77181bc6f46747388691cbe6349c510c4a32b0981bc3f8f303cffc",
       "bytes": 6190
     },
     {
       "name": "attendance.json",
-      "sha256": "cc37b714222fa4bc036a766264721118fbbe0a7c140d5a5e34580e6a3cfe8947",
+      "sha256": "9f7a7fecea965a163ae693eb6aee6e6989480d164557f5dea054777e19a33a54",
       "bytes": 951
     },
     {
       "name": "danmaku.jsonl",
-      "sha256": "42b8092d982db9175913b2e068aad5420bc4c85a0dbbd823d460264cd60f7742",
+      "sha256": "292fc36af1329859e2a1083f148279d7c44adf1af85dbf2fa926ed30f1bd03d1",
       "bytes": 568
     },
     {
@@ -37,11 +37,11 @@
     },
     {
       "name": "roster.json",
-      "sha256": "b174ed4ab472a57c96244d92eaca9debe38b6494585e71ee9be33cdef41ceb7c",
+      "sha256": "468145102c12a55e82f09bc6ac03289120ac9c379b4cbeb4ae2e8725ac1dcc60",
       "bytes": 1498
     }
   ],
-  "prevChainHash": "ff0864b2210ed883ddd900755347200210366cb1606b5b6e9c07cb2be3c17ced",
-  "chainHash": "a15d92b23795650f4fdc61dfb32a61341bcd28bffdf3bd156a3bafa9795a2fa3",
-  "archiveId": "a15d92b23795"
+  "prevChainHash": "6a31167e9de94737a66d632d5a0234738d17b5116b5acdcdb4c2f8cee3e82451",
+  "chainHash": "6d91994ec9a0717af51f6a13df48f2e32840e1ac817b2d4b4507223b1b9ae06f",
+  "archiveId": "6d91994ec9a0"
 }
