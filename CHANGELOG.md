@@ -4,10 +4,18 @@
 
 ## [Unreleased]
 
-### 计划中
-- A1 名单导入健壮性：重复学号检测、学号格式校验、专业缺省、导入汇总
-- A4 答题统计增强：选项占比、正确率、CSV 导出、空状态
-- A5 课堂数据入仓：按 xAPI 结构归档为 JSON / JSONL 文本
+## [1.2.0] - 2026-12-18
+
+### 新增（Week 15）
+- **A1 名单导入健壮性**：新增 `validateRoster()`，检测重复学号（提示与第 N 行重复）、学号格式（8–12 位数字）、专业缺省（回填"未填写"）；`renderPreview()` 全量渲染并标色（红=重复、黄=格式）；`confirmImport()` 跳过非法行并在导入汇总中列出跳过原因
+- **A4 答题统计增强**：新增 `fetchQuestionAnswer()`（教师专用，取 answer_index/options）；`showStats()` 支持动态选项数、正确率、完成率、空状态；新增 `exportStatsCsv()` 导出 CSV
+- **A5 课堂数据归档**：新增 `exportSession()` + `hashId()`（SHA-256 前 10 位脱敏，Web Crypto 不可用时降级 FNV-1a）+ `maskName()`；教师端新增"归档课堂数据"按钮；新增未归档 `beforeunload` 提醒
+- **D4 详细设计**：补齐 4 张图（ER、弹幕时序、发题时序、状态图），全部为 PlantUML 导出的 SVG
+
+### 测试
+- `tests/roster.test.js`：16 条断言全部通过（重复/格式/缺省/边界/不误判）
+- `tests/teacher-code.test.js`：11 条断言全部通过
+- 页面冒烟：`demo.html` 加载正常，浮层按钮挂载成功
 
 ## [1.1.0] - 2026-12-11
 

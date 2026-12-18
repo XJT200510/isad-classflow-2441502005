@@ -1,0 +1,69 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 11
+skinparam linetype ortho
+skinparam entityBackgroundColor #EBF4FF
+skinparam entityBorderColor #4A7EBB
+skinparam ArrowColor #4A5568
+
+entity "cf_session 课堂会话（新增）" as S {
+  * session_id : uuid <<PK>>
+  --
+  room : text
+  code_hash : text
+  teacher_hash : text
+  started_at : timestamptz
+  expired_at : timestamptz
+  closed : boolean
+}
+
+entity "cf_questions 随堂题" as Q {
+  * id : bigint <<PK>>
+  --
+  room : text
+  stem : text
+  options : jsonb
+  answer_index : int
+  explanation : text
+  published : boolean
+  created_at : timestamptz
+}
+
+entity "cf_answers 答卷" as A {
+  * id : bigint <<PK>>
+  --
+  question_id : bigint <<FK>>
+  room : text
+  display_name : text
+  choice : int
+  created_at : timestamptz
+}
+
+entity "cf_danmaku 弹幕" as D {
+  * id : bigint <<PK>>
+  --
+  room : text
+  content : text
+  nickname : text
+  visible : boolean
+  created_at : timestamptz
+}
+
+entity "cf_event 过程事件（新增）" as E {
+  * event_id : uuid <<PK>>
+  --
+  session_id : uuid <<FK>>
+  actor_hash : text
+  verb : text
+  object_id : text
+  result : jsonb
+  occurred_at : timestamptz
+}
+
+S ||--o{ Q : 发起
+S ||--o{ D : 汇聚
+S ||--o{ E : 记录
+Q ||--o{ A : 被作答
+@enduml

@@ -1,0 +1,47 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 11
+skinparam sequenceMessageAlign left
+skinparam ParticipantBackgroundColor #EBF4FF
+skinparam ParticipantBorderColor #4A7EBB
+
+title 图 4-3　教师发题 → 学生作答 → 统计 → 入库入仓
+
+actor "教师端" as T
+participant "classflow-cloud.js" as CF
+database "cf_questions" as QB
+actor "学生端" as S
+database "cf_answers" as AB
+
+T -> CF : publishQuestion({stem, options, answer_index})
+CF -> QB : INSERT(room, stem, options, answer_index, published=true)
+QB --> CF : {id}
+CF --> T : 发布成功
+
+S -> CF : poll fetchQuestions(lastQ)
+CF -> QB : SELECT … WHERE id > lastQ AND published=true
+QB --> CF : rows
+CF --> S : 渲染题目卡片
+
+S -> CF : submitAnswer(qid, choice)
+CF -> AB : INSERT(question_id, choice, display_name)
+AB --> CF : {id}
+CF --> S : 提交成功
+
+T -> CF : showStats(qid)
+CF -> AB : fetchAnswers(qid)
+AB --> CF : rows
+CF -> QB : fetchQuestionAnswer(qid) 取 answer_index
+QB --> CF : {answer_index, options}
+CF --> T : 占比 / 正确率 / 完成率 / 时长
+
+opt 导出
+  T -> CF : exportStatsCsv(qid)
+  CF --> T : 下载 q-<id>.csv
+end
+
+T -> CF : exportSession(room, date)
+CF --> T : 写入 questions.json / answers.jsonl / summary.json
+@enduml

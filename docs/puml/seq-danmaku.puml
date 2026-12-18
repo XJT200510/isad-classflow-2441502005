@@ -1,0 +1,46 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 11
+skinparam sequenceMessageAlign left
+skinparam ParticipantBackgroundColor #EBF4FF
+skinparam ParticipantBorderColor #4A7EBB
+
+title 图 4-2　学生发弹幕 → 教师端显示 → 数据归档
+
+actor "学生端" as S
+participant "classflow-cloud.js" as CF
+database "云端 cf_danmaku" as DB
+actor "教师端" as T
+participant "localStorage" as LS
+
+S -> CF : sendDanmaku("…")
+CF -> DB : INSERT(room, content, nickname, visible=true)
+DB --> CF : {id, created_at}
+CF --> S : 发送成功
+
+loop 每 2 秒（poll）
+  T -> CF : fetchDanmaku(lastDm, 50)
+  CF -> DB : SELECT … WHERE id > lastDm ORDER BY id
+  DB --> CF : rows（增量）
+  CF --> T : rows
+
+  alt 有新消息
+    T -> T : lastDm = max(lastDm, r.id)  去重
+    T -> T : shoot(r.content) 上屏
+  else 请求失败
+    T -> T : 连续失败计数 +1
+    alt 连续 ≥ 3 次
+      T -> T : 降级提示「同步中断，已切本地兜底」
+    end
+  end
+end
+
+T -> T : 点击「归档」
+T -> CF : exportSession(room, date)
+CF -> DB : 拉取当日弹幕 / 题目 / 答卷
+CF -> CF : 学号 SHA-256 脱敏
+CF -> LS : 落盘 danmaku.jsonl + answers.jsonl + summary.json
+CF --> T : {files: 6, bytes}
+@enduml

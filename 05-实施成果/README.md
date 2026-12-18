@@ -24,16 +24,18 @@
     └── classroom-data-sample/ 归档样例（已脱敏）
 ```
 
-## 与基线的差异（待实现后填写）
+## 与基线的差异（已实现）
 
 | 文件 | 函数 | 改动摘要 | 对应需求 |
 |---|---|---|---|
-| `classflow.js` | `parseRosterText()` | 增加重复学号检测、格式校验 | FR-01、FR-02 |
-| `classflow.js` | `renderPreview()` | 标红/标黄、行号提示、缺省专业 | FR-03 |
-| `classflow.js` | `confirmImport()` | 成功/跳过汇总 | FR-04 |
-| `classflow.js` | `showStats()` | 占比、正确率、CSV、空状态 | FR-05 ~ FR-08 |
-| `classflow.js` | `exportSession()`（新增） | 归档 6 个文件 | FR-09、FR-12 |
-| `classflow-cloud.js` | `checkTeacherCode()` | 一次性码 + 哈希校验 | FR-11 |
+| `classflow.js` | `validateRoster()`（新增） | 重复学号（与第 N 行重复）、学号 8–12 位格式、专业缺省 | FR-01 ~ FR-03 |
+| `classflow.js` | `renderPreview()` | 全量渲染（不再截断 8 行）、红/黄标色 + title 提示、异常行计数、专业缺失显示"未填写" | FR-01 ~ FR-05 |
+| `classflow.js` | `confirmImport()` | 跳过重复/非法/空行并分类计数，汇总展示"成功 N / 跳过 M（重复 x · 格式 y · 空行 z）" | FR-04 |
+| `classflow.js` | `showStats()` | 选项数由题目 options 动态决定、正确率、完成率、空状态提示、"✓"标注正确项 | FR-06 ~ FR-09 |
+| `classflow.js` | `exportStatsCsv()`（新增） | 导出 q-<id>.csv（含 BOM，Excel 可直接打开） | FR-08 |
+| `classflow.js` | `exportSession()` / `hashId()` / `maskName()`（新增） | 归档 6 个文件；学号 SHA-256 前 10 位（降级 FNV-1a）；姓名仅留姓氏 | FR-10、FR-11、FR-13 |
+| `classflow.js` | `beforeunload` 监听（新增） | 教师未归档离开时弹出确认 | FR-13 |
+| `classflow-cloud.js` | `fetchQuestionAnswer()`（新增） | 教师专用取标准答案与选项，避免 `fetchQuestions` 泄露答案 | FR-07 |
 
 ## 验收证据要求
 

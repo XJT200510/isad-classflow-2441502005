@@ -1,0 +1,38 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 11
+skinparam stateBackgroundColor #EBF4FF
+skinparam stateBorderColor #4A7EBB
+skinparam ArrowColor #4A5568
+
+title 图 4-4　课堂会话状态图
+
+state "未进入课堂\nIdle" as Idle
+state "已进入课堂\nInClass" as InClass
+state "教师身份校验失败\nAuthFailed" as AuthFailed
+state "网络或仓库提交失败\nSyncFailed" as SyncFailed
+state "会话已过期\nExpired" as Expired
+state "已归档\nArchived" as Archived
+
+[*] --> Idle : 打开页面
+
+Idle --> AuthFailed : 选择教师身份 / 口令错误或未设置
+AuthFailed --> Idle : 重新输入口令
+AuthFailed --> InClass : 校验通过
+
+Idle --> InClass : 学生输入课堂号 + 昵称
+InClass --> SyncFailed : 轮询连续失败 3 次 / 归档提交失败
+SyncFailed --> InClass : 重试成功 / 恢复网络
+SyncFailed --> Idle : 用户放弃，切本地兜底
+
+InClass --> Archived : 教师点击归档成功
+Archived --> InClass : 继续下一轮互动
+
+InClass --> Expired : 超过 90 分钟会话有效期
+Expired --> Idle : 重新进入课堂
+
+InClass --> Idle : 主动离开课堂
+Archived --> [*]
+@enduml

@@ -163,6 +163,16 @@
       return c.database.from("cf_questions").update({published:false, updated_at:new Date().toISOString()}).eq("id", id).select("id, published");
     }).then(unwrap);
   }
+  /* 教师专用：取题目的标准答案与选项（学生端不暴露 answer_index） */
+  function fetchQuestionAnswer(id){
+    if(!state.identity || state.identity.role !== "teacher") return Promise.reject(new Error("仅教师可查看标准答案"));
+    return ensureClient().then(function(c){
+      return c.database.from("cf_questions")
+        .select("id, options, answer_index, explanation")
+        .eq("id", parseInt(id, 10))
+        .single();
+    }).then(unwrap);
+  }
 
   /* ---------------- 答卷 ---------------- */
   function submitAnswer(questionId, choice){
@@ -215,6 +225,7 @@
     hideDanmaku: hideDanmaku,
     publishQuestion: publishQuestion,
     fetchQuestions: fetchQuestions,
+    fetchQuestionAnswer: fetchQuestionAnswer,
     withdrawQuestion: withdrawQuestion,
     submitAnswer: submitAnswer,
     fetchAnswers: fetchAnswers,
