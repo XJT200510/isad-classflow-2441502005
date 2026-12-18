@@ -2,6 +2,55 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格；版本号自基线起递增。
 
+## 验证命令与结果（各版本实测）
+
+| 命令 | 覆盖版本 | 结果 |
+|---|---|---|
+| `node --check classflow.js` / `classflow-cloud.js` / `app.js` | 1.1.0 → 1.3.2 | 全部 OK（见 `05-实施成果/screenshots/terminal-security.txt`） |
+| `node tests/privacy.test.js` | 1.2.0 → 1.3.2 | 18 通过 / 0 失败（HMAC≠无盐哈希、Wilson 区间、线索分档） |
+| `node tests/roster.test.js` | 1.2.0 → 1.3.2 | 16 通过 / 0 失败 |
+| `node tests/teacher-code.test.js` | 1.1.0 → 1.3.2 | 11 通过 / 0 失败 |
+| `tests/e2e-run.js`（Playwright + Edge） | 1.3.1 → 1.3.2 | 21 PASS / 0 FAIL / 1 SKIP（23 条用例） |
+| `tests/e2e-rehearsal.js` | 1.3.1 → 1.3.2 | 双窗口彩排通过（新题 1 份、57%、线索李娜、归档指纹） |
+| `sample/archive1.zip` → `zipfile.testzip()` | 1.3.2 | 6 条目，CRC 校验通过 |
+| `python demo_launcher.py --selftest` | 1.3.2 | 语法 + 45 条单测全部通过 |
+
+> 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
+
+## [1.3.3] - 2026-12-18
+
+### 文档（对照评分细则的终审对齐）
+- **D4**：DDL 补齐外键要素（`cf_session.teacher_id → auth.users(id)`、新增 `cf_event` 表及 `session_id → cf_session` 外键/索引/CHECK）；两张时序图重绘（补「同步 / 去重 / 失败重试 / 归档」与 zip 下载、HMAC 假名化），重新导出 SVG；§4.1/§4.4 去重键对齐实现 `(room, question_id, display_name)`
+- **D7**：新增 §1.4 线上分享链接与 sharecode 传递要求
+- **D1**：MoSCoW 的 Should 项与实际实现对齐（本机口令；一次性课堂码列为 v1.3）；Could 标注已实现
+- **D2 / D3 / D4**：每张图补图注与说明引用（避免「引用图表无文字说明」）；D3 系统管理模块输入输出对齐实际
+- **CHANGELOG**：版本按倒序重排；新增「验证命令与结果（各版本实测）」表（四要素齐全）
+
+## [Unreleased]
+
+## [1.3.2] - 2026-12-18
+
+### 优化（归档下载）
+- `exportSession()` 由「连续触发 6 个 `<a download>`」改为**纯前端 ZIP 打包后一次下载**：`classroom-data-<room>-<date>.zip`，内含 `classroom-data/<日期>/<课堂号>/` 下 6 个文件（store 模式、UTF-8 文件名、CRC32 校验；无第三方库）
+- 避免浏览器对多文件自动下载的权限拦截/逐个允许；`summary.json` 仍含 `pseudonym` / `files[].sha256` / `prevChainHash` / `chainHash` / `archiveId`
+- 测试：`tests/e2e-run.js` 断言「1 个 zip + PK 头 + 6 条目」；`tests/e2e-rehearsal.js` 同步；标准库 `zipfile.testzip()` 校验通过
+
+## [1.3.1] - 2026-12-18
+
+### 修复（12/20 功能用例执行中发现）
+- **BUG-001**：`classflow-cloud.js` 的 `fetchAnswers` 增加教师角色校验，非教师请求直接 reject（线上 RLS 仍需真实环境验证）
+- **BUG-003**：学情线索「已核对，无碍」按钮无反应——把 `data-clue-clear` 处理移入 `wireFoot()` 统一委托（弹窗重建后仍生效）
+- **BUG-004 / FR-12 补齐**：`startLiveSync` 两条轮询流各用独立失败计数；连续失败 3 次提示切本地兜底；新增 `visibilitychange` 可见时立即补拉
+- **BUG-005**：`.cf-modal-close` 命中区 30×30 → 40×40
+- 教师面板归档说明文案改为「HMAC-SHA-256 假名化」
+
+### 测试（Week 16 执行）
+- `tests/fixtures/`：roster-sample.csv、roster-500.csv、questions.json、answers.json、expectations.json
+- `tests/mock-cloud.js` + `tests/harness.html`：本地 mock 云端（不读写线上）
+- `tests/e2e-run.js`：功能/边界/异常/安全/兼容 用例执行，**21 通过 / 0 失败 / 1 跳过**
+- `tests/e2e-regression.js`：R2 考勤标记、R5 练习入口通过
+- `06-测试报告.md`：23 条执行记录、5 条缺陷（均含复现/修复/复测）、R1–R6 回归回填
+
 ## [1.3.0] - 2026-12-18
 
 ### 安全（修正 1 / P0-4：假名化）
@@ -21,37 +70,12 @@
 - 新增 `tests/privacy.test.js`：18 条断言全部通过（HMAC 与 Node crypto 一致 / 不等于无盐哈希 / Wilson 数值 / 8 组线索分档）
 - 回归：`roster.test.js` 16 / 16、`teacher-code.test.js` 11 / 11
 
-## [1.3.1] - 2026-12-18
-
-### 修复（12/20 功能用例执行中发现）
-- **BUG-001**：`classflow-cloud.js` 的 `fetchAnswers` 增加教师角色校验，非教师请求直接 reject（线上 RLS 仍需真实环境验证）
-- **BUG-003**：学情线索「已核对，无碍」按钮无反应——把 `data-clue-clear` 处理移入 `wireFoot()` 统一委托（弹窗重建后仍生效）
-- **BUG-004 / FR-12 补齐**：`startLiveSync` 两条轮询流各用独立失败计数；连续失败 3 次提示切本地兜底；新增 `visibilitychange` 可见时立即补拉
-- **BUG-005**：`.cf-modal-close` 命中区 30×30 → 40×40
-- 教师面板归档说明文案改为「HMAC-SHA-256 假名化」
-
-### 测试（Week 16 执行）
-- `tests/fixtures/`：roster-sample.csv、roster-500.csv、questions.json、answers.json、expectations.json
-- `tests/mock-cloud.js` + `tests/harness.html`：本地 mock 云端（不读写线上）
-- `tests/e2e-run.js`：功能/边界/异常/安全/兼容 用例执行，**21 通过 / 0 失败 / 1 跳过**
-- `tests/e2e-regression.js`：R2 考勤标记、R5 练习入口通过
-- `06-测试报告.md`：23 条执行记录、5 条缺陷（均含复现/修复/复测）、R1–R6 回归回填
-
-## [1.3.2] - 2026-12-18
-
-### 优化（归档下载）
-- `exportSession()` 由「连续触发 6 个 `<a download>`」改为**纯前端 ZIP 打包后一次下载**：`classroom-data-<room>-<date>.zip`，内含 `classroom-data/<日期>/<课堂号>/` 下 6 个文件（store 模式、UTF-8 文件名、CRC32 校验；无第三方库）
-- 避免浏览器对多文件自动下载的权限拦截/逐个允许；`summary.json` 仍含 `pseudonym` / `files[].sha256` / `prevChainHash` / `chainHash` / `archiveId`
-- 测试：`tests/e2e-run.js` 断言「1 个 zip + PK 头 + 6 条目」；`tests/e2e-rehearsal.js` 同步；标准库 `zipfile.testzip()` 校验通过
-
-## [Unreleased]
-
 ## [1.2.0] - 2026-12-18
 
 ### 新增（Week 15）
 - **A1 名单导入健壮性**：新增 `validateRoster()`，检测重复学号（提示与第 N 行重复）、学号格式（8–12 位数字）、专业缺省（回填"未填写"）；`renderPreview()` 全量渲染并标色（红=重复、黄=格式）；`confirmImport()` 跳过非法行并在导入汇总中列出跳过原因
 - **A4 答题统计增强**：新增 `fetchQuestionAnswer()`（教师专用，取 answer_index/options）；`showStats()` 支持动态选项数、正确率、完成率、空状态；新增 `exportStatsCsv()` 导出 CSV
-- **A5 课堂数据归档**：新增 `exportSession()` + `hashId()`（SHA-256 前 10 位脱敏，Web Crypto 不可用时降级 FNV-1a）+ `maskName()`；教师端新增"归档课堂数据"按钮；新增未归档 `beforeunload` 提醒
+- **A5 课堂数据归档**：新增 `exportSession()` + `hashId()` + `maskName()`（1.3.0 起改为 HMAC-SHA-256，取消 FNV 降级）；教师端新增"归档课堂数据"按钮；新增未归档 `beforeunload` 提醒
 - **D4 详细设计**：补齐 4 张图（ER、弹幕时序、发题时序、状态图），全部为 PlantUML 导出的 SVG
 
 ### 测试
@@ -63,8 +87,8 @@
 
 ### Week 14 文档定稿
 - **D1 规划与可行性**：6 条痛点按基线代码逐条校准（含行号与复现路径），修正"去重/占比/轮询去重其实已存在"的描述偏差；经济维度按教材 2.3 算法核算，回收期约 0.83 学年
-- **D2 需求分析**：用例图 16 个用例（PlantUML → SVG）、6 条用户故事（Given-When-Then）、12 条 FR、6 条可度量 NFR、RTM 六列全覆盖
-- **D3 总体设计**：体系架构图（五部分 + 三条信任边界）、功能模块结构图（五子系统）、三组技术选型权衡、12 个接口清单
+- **D2 需求分析**：用例图 16 个用例（PlantUML → SVG）、6 条用户故事（Given-When-Then）、13 条 FR、6 条可度量 NFR、RTM 六列全覆盖
+- **D3 总体设计**：体系架构图（五部分 + 三条信任边界）、功能模块结构图（五子系统）、三组技术选型权衡、13 个接口清单
 - 图表统一改用 **PlantUML 导出 SVG** 存放 `docs/figs/`，规避 GitHub 对复杂 Mermaid 的渲染失败
 
 ### 安全

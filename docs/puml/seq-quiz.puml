@@ -7,7 +7,7 @@ skinparam sequenceMessageAlign left
 skinparam ParticipantBackgroundColor #EBF4FF
 skinparam ParticipantBorderColor #4A7EBB
 
-title 图 4-3　教师发题 → 学生作答 → 统计 → 入库入仓
+title 图 4-3　教师发题 → 学生作答 → 统计 → 归档入仓
 
 actor "教师端" as T
 participant "classflow-cloud.js" as CF
@@ -20,28 +20,40 @@ CF -> QB : INSERT(room, stem, options, answer_index, published=true)
 QB --> CF : {id}
 CF --> T : 发布成功
 
-S -> CF : poll fetchQuestions(lastQ)
-CF -> QB : SELECT … WHERE id > lastQ AND published=true
-QB --> CF : rows
-CF --> S : 渲染题目卡片
+loop 每 2 秒（poll fetchQuestions(lastQ)）
+  S -> CF : fetchQuestions(lastQ)
+  alt 请求失败
+    CF -> S : 连续失败计数 +1；满 3 次 toast 降级提示，继续重试
+  else 成功
+    CF -> QB : SELECT … WHERE id > lastQ AND published=true
+    QB --> CF : rows（按 lastQ 去重，只处理新题）
+    CF --> S : 仅渲染最新一题（已见题不重复渲染）
+  end
+end
 
 S -> CF : submitAnswer(qid, choice)
-CF -> AB : INSERT(question_id, choice, display_name)
-AB --> CF : {id}
-CF --> S : 提交成功
+alt 同一 (room, qid, 昵称) 已作答
+  CF --> S : 拒绝「已提交过该题」（防重复提交）
+else 首次作答
+  CF -> AB : INSERT(question_id, choice, display_name)
+  AB --> CF : {id}
+  CF --> S : 提交成功
+end
 
 T -> CF : showStats(qid)
 CF -> AB : fetchAnswers(qid)
 AB --> CF : rows
-CF -> QB : fetchQuestionAnswer(qid) 取 answer_index
+CF -> QB : fetchQuestionAnswer(qid) 取 answer_index（仅教师）
 QB --> CF : {answer_index, options}
-CF --> T : 占比 / 正确率 / 完成率 / 时长
+CF --> T : 占比 / 正确率 / 完成率 + 学情线索
 
 opt 导出
   T -> CF : exportStatsCsv(qid)
   CF --> T : 下载 q-<id>.csv
 end
 
-T -> CF : exportSession(room, date)
-CF --> T : 写入 questions.json / answers.jsonl / summary.json
+T -> CF : exportSession()
+CF -> AB : 拉取当日答卷（含尝试重试：失败提示后重发）
+CF -> CF : 假名化 + 链式哈希 → 归档指纹 archiveId
+CF --> T : 下载 1 个 zip（classroom-data-<日期>/<课堂号>/ 6 个文件）
 @enduml

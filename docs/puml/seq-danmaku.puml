@@ -13,7 +13,7 @@ actor "学生端" as S
 participant "classflow-cloud.js" as CF
 database "云端 cf_danmaku" as DB
 actor "教师端" as T
-participant "localStorage" as LS
+participant "浏览器下载 / 本地存储" as LS
 
 S -> CF : sendDanmaku("…")
 CF -> DB : INSERT(room, content, nickname, visible=true)
@@ -37,10 +37,11 @@ loop 每 2 秒（poll）
   end
 end
 
-T -> T : 点击「归档」
-T -> CF : exportSession(room, date)
+T -> T : 点击「归档课堂数据」
+T -> CF : exportSession()
 CF -> DB : 拉取当日弹幕 / 题目 / 答卷
-CF -> CF : 学号 SHA-256 脱敏
-CF -> LS : 落盘 danmaku.jsonl + answers.jsonl + summary.json
-CF --> T : {files: 6, bytes}
+CF -> CF : 学号 HMAC-SHA-256 假名化（密钥仅本机）
+CF -> CF : 链式哈希 chainHash，取前 12 位为归档指纹 archiveId
+CF -> LS : 打包 classroom-data/<日期>/<课堂号>/ 下 6 个文件 → 1 个 zip 一次下载
+CF --> T : toast 显示文件数 + 归档指纹（请外发作锚点）
 @enduml
