@@ -945,6 +945,9 @@
   function stopLiveSync(){
     if(state.live.dmStop){ state.live.dmStop(); state.live.dmStop = null; }
     if(state.live.qStop){ state.live.qStop(); state.live.qStop = null; }
+    state.live.retry = null;
+    state.live.fail = 0;
+    state.live.degraded = false;
   }
   function startLiveSync(){
     stopLiveSync();

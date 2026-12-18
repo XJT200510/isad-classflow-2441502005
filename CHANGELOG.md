@@ -21,7 +21,7 @@
 - 新增 `tests/privacy.test.js`：18 条断言全部通过（HMAC 与 Node crypto 一致 / 不等于无盐哈希 / Wilson 数值 / 8 组线索分档）
 - 回归：`roster.test.js` 16 / 16、`teacher-code.test.js` 11 / 11
 
-## [1.3.1] - 2026-12-20
+## [1.3.1] - 2026-12-18
 
 ### 修复（12/20 功能用例执行中发现）
 - **BUG-001**：`classflow-cloud.js` 的 `fetchAnswers` 增加教师角色校验，非教师请求直接 reject（线上 RLS 仍需真实环境验证）
