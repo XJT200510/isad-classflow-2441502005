@@ -1193,7 +1193,7 @@
             state.archived = true;
             state.lastArchive = { room: room, date: today, archiveId: summary.archiveId, chainHash: chain };
             try { localStorage.setItem("cf_archived_" + room + "_" + today, "1"); } catch(e){}
-            toast("已归档 7 个文件（学号已伪名化）· 归档指纹 " + summary.archiveId + "，请发到课程群作为外部锚点");
+            toast("已归档 " + Object.keys(files).length + " 个文件（学号已假名化）· 归档指纹 " + summary.archiveId + "，请发到课程群作为外部锚点");
           });
         });
       });
