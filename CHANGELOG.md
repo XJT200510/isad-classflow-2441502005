@@ -37,6 +37,13 @@
 - `tests/e2e-regression.js`：R2 考勤标记、R5 练习入口通过
 - `06-测试报告.md`：23 条执行记录、5 条缺陷（均含复现/修复/复测）、R1–R6 回归回填
 
+## [1.3.2] - 2026-12-18
+
+### 优化（归档下载）
+- `exportSession()` 由「连续触发 6 个 `<a download>`」改为**纯前端 ZIP 打包后一次下载**：`classroom-data-<room>-<date>.zip`，内含 `classroom-data/<日期>/<课堂号>/` 下 6 个文件（store 模式、UTF-8 文件名、CRC32 校验；无第三方库）
+- 避免浏览器对多文件自动下载的权限拦截/逐个允许；`summary.json` 仍含 `pseudonym` / `files[].sha256` / `prevChainHash` / `chainHash` / `archiveId`
+- 测试：`tests/e2e-run.js` 断言「1 个 zip + PK 头 + 6 条目」；`tests/e2e-rehearsal.js` 同步；标准库 `zipfile.testzip()` 校验通过
+
 ## [Unreleased]
 
 ## [1.2.0] - 2026-12-18

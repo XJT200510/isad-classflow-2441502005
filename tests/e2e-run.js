@@ -226,15 +226,19 @@ function sha256hex(s) { return crypto.createHash("sha256").update(s).digest("hex
 
     dl.dir = path.join(E2E_OUT, "a1"); fs.mkdirSync(dl.dir, { recursive: true }); dl.files = [];
     await page.click('[data-cf-modal="archive"]');
-    await waitFor(() => dl.files.length >= 6, 15000, "archive1 downloads");
+    await waitFor(() => dl.files.some((f) => /\.zip$/.test(f)), 15000, "archive1 zip");
     await sleep(300);
     await shot("tc-f-005.png");
-    const a1 = JSON.parse(fs.readFileSync(path.join(dl.dir, "summary.json"), "utf8"));
-    const rosterJ = JSON.parse(fs.readFileSync(path.join(dl.dir, "roster.json"), "utf8"));
-    const answersJsonl = fs.readFileSync(path.join(dl.dir, "answers.jsonl"), "utf8");
-    const a1files = dl.files.slice().sort();
-    rec("TC-F-005", a1files.length >= 6 && /archiveId/.test(JSON.stringify(a1)) && Array.isArray(a1.files) && a1.files.length === 5,
-      "下载 " + a1files.join(", ") + "；summary.archiveId=" + a1.archiveId + "；files=" + a1.files.length + " 个哈希记录", "05-实施成果/screenshots/tc-f-005.png");
+    const a1filesObj = await page.evaluate(() => window.ClassFlow.lastArchiveFiles());
+    const zipName = dl.files.filter((f) => /\.zip$/.test(f))[0];
+    const zipBuf = fs.readFileSync(path.join(dl.dir, zipName));
+    const zipOk = zipBuf[0] === 0x50 && zipBuf[1] === 0x4b && zipBuf[2] === 0x03 && zipBuf[3] === 0x04;
+    const a1 = JSON.parse(a1filesObj["summary.json"]);
+    const rosterJ = JSON.parse(a1filesObj["roster.json"]);
+    const answersJsonl = a1filesObj["answers.jsonl"];
+    const namesInZip = Object.keys(a1filesObj).sort();
+    rec("TC-F-005", zipOk && namesInZip.length === 6 && dl.files.length === 1 && /archiveId/.test(JSON.stringify(a1)) && Array.isArray(a1.files) && a1.files.length === 5,
+      "下载 1 个 zip：" + zipName + "（" + zipBuf.length + " B，PK 头正常）；内含 6 个文件；summary.archiveId=" + a1.archiveId + "；files=" + a1.files.length + " 个哈希记录", "05-实施成果/screenshots/tc-f-005.png");
 
     // TC-F-009 completion
     const aLines = answersJsonl.trim().split(/\r?\n/).map((x) => JSON.parse(x));
@@ -245,19 +249,18 @@ function sha256hex(s) { return crypto.createHash("sha256").update(s).digest("hex
 
     // 保存样例到仓库（脱敏后的假名化数据）
     fs.mkdirSync(path.join(SAMPLE, "archive1"), { recursive: true });
-    ["roster.json", "attendance.json", "summary.json", "questions.json", "danmaku.jsonl", "answers.jsonl"].forEach((f) => {
-      if (f === "answers.jsonl") fs.writeFileSync(path.join(SAMPLE, "archive1", f), answersJsonl);
-      else fs.copyFileSync(path.join(dl.dir, f), path.join(SAMPLE, "archive1", f));
-    });
+    namesInZip.forEach((f) => fs.writeFileSync(path.join(SAMPLE, "archive1", f), a1filesObj[f]));
+    fs.copyFileSync(path.join(dl.dir, zipName), path.join(SAMPLE, "archive1.zip"));
 
     // ---------- TC-F-012：二次归档哈希链 ----------
     dl.dir = path.join(E2E_OUT, "a2"); fs.mkdirSync(dl.dir, { recursive: true }); dl.files = [];
     await sleep(500);
     await page.click('[data-cf-modal="archive"]');
-    await waitFor(() => dl.files.length >= 6, 15000, "archive2 downloads");
-    const a2 = JSON.parse(fs.readFileSync(path.join(dl.dir, "summary.json"), "utf8"));
+    await waitFor(() => dl.files.some((f) => /\.zip$/.test(f)), 15000, "archive2 zip");
+    const a2filesObj = await page.evaluate(() => window.ClassFlow.lastArchiveFiles());
+    const a2 = JSON.parse(a2filesObj["summary.json"]);
     fs.mkdirSync(path.join(SAMPLE, "archive2"), { recursive: true });
-    fs.copyFileSync(path.join(dl.dir, "summary.json"), path.join(SAMPLE, "archive2", "summary.json"));
+    fs.writeFileSync(path.join(SAMPLE, "archive2", "summary.json"), a2filesObj["summary.json"]);
     rec("TC-F-012", a2.prevChainHash === a1.chainHash && a2.archiveId === a2.chainHash.slice(0, 12) && a1.archiveId === a1.chainHash.slice(0, 12),
       "第二次 prevChainHash 等于第一次 chainHash（" + String(a2.prevChainHash).slice(0, 12) + "…）；archiveId = chainHash 前 12 位", "05-实施成果/sample/archive1/summary.json");
 

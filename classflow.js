@@ -1122,13 +1122,62 @@
     var s = String(name || "").trim();
     return s ? s.charAt(0) + "**" : "**";
   }
-  function downloadText(name, text){
-    var blob = new Blob([text], { type: "application/json;charset=utf-8" });
+  function downloadBlob(name, blob){
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+  }
+  function downloadText(name, text){
+    downloadBlob(name, new Blob([text], { type: "application/json;charset=utf-8" }));
+  }
+  /* 纯前端 ZIP（store 模式，无第三方依赖）：归档 6 个文件打包为 1 个 zip，一次下载
+     —— 避免浏览器对「连续多个下载」弹权限拦截 / 需要逐个允许 */
+  var CRC_TABLE = null;
+  function crc32(bytes){
+    if(!CRC_TABLE){
+      CRC_TABLE = [];
+      for(var n = 0; n < 256; n++){
+        var c = n;
+        for(var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        CRC_TABLE[n] = c >>> 0;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for(var i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ bytes[i]) & 0xFF];
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function makeZipBlob(entries){
+    var enc = new TextEncoder();
+    var now = new Date();
+    var dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+    var dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+    function le(n, len){
+      var a = new Uint8Array(len);
+      for(var i = 0; i < len; i++){ a[i] = n & 0xFF; n = Math.floor(n / 256); }
+      return a;
+    }
+    function u16(n){ return le(n, 2); }
+    function u32(n){ return le(n, 4); }
+    var parts = [], central = [], offset = 0;
+    entries.forEach(function(e){
+      var name = enc.encode(e.path), data = enc.encode(e.text), crc = crc32(data);
+      parts.push(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(dosTime), u16(dosDate),
+        u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), name, data);
+      central.push(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(dosTime), u16(dosDate),
+        u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0),
+        u32(0), u32(offset), name);
+      offset += 30 + name.length + data.length;
+    });
+    var cdSize = 0;
+    central.forEach(function(a){ cdSize += a.length; });
+    var eocd = [u32(0x06054b50), u16(0), u16(0), u16(entries.length), u16(entries.length), u32(cdSize), u32(offset), u16(0)];
+    var all = [];
+    parts.forEach(function(a){ all.push(a); });
+    central.forEach(function(a){ all.push(a); });
+    eocd.forEach(function(a){ all.push(a); });
+    return new Blob(all, { type: "application/zip" });
   }
   function exportSession(){
     var id = liveIdentity();
@@ -1219,14 +1268,16 @@
             };
             files["summary.json"] = JSON.stringify(summary, null, 2);
 
-            Object.keys(files).forEach(function(k, i){
-              setTimeout(function(){ downloadText(k, files[k]); }, i * 250);
-            });
+            var folder = "classroom-data/" + today + "/" + room + "/";
+            var entries = Object.keys(files).map(function(k){ return { path: folder + k, text: files[k] }; });
+            var zipName = "classroom-data-" + room + "-" + today + ".zip";
+            downloadBlob(zipName, makeZipBlob(entries));
+            state.lastArchiveFiles = files;
             try { localStorage.setItem("cf_chain_" + room, chain); } catch(e){}
             state.archived = true;
-            state.lastArchive = { room: room, date: today, archiveId: summary.archiveId, chainHash: chain };
+            state.lastArchive = { room: room, date: today, archiveId: summary.archiveId, chainHash: chain, zip: zipName, files: Object.keys(files) };
             try { localStorage.setItem("cf_archived_" + room + "_" + today, "1"); } catch(e){}
-            toast("已归档 " + Object.keys(files).length + " 个文件（学号已假名化）· 归档指纹 " + summary.archiveId + "，请发到课程群作为外部锚点");
+            toast("已归档 " + Object.keys(files).length + " 个文件 → " + zipName + " · 归档指纹 " + summary.archiveId + "，请发到课程群作外部锚点");
           });
         });
       });
@@ -1544,6 +1595,8 @@
     rosterJson: rosterJson,
     wilson95: wilson95,
     evaluateClues: evaluateClues,
+    lastArchiveFiles: function(){ return state.lastArchiveFiles || null; },
+    lastArchive: function(){ return state.lastArchive || null; },
     hmacHex: function(keyBytes, text){ return hmacHex(keyBytes, text); },
     hashId: function(keyBytes, text){ return hashId(keyBytes, text); },
     getRoster: function(){ return state.roster; }

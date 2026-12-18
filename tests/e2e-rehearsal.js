@@ -121,11 +121,11 @@ async function waitFor(fn, timeout, label) {
   await A.waitForSelector("#cfLiveQuestionList .cf-q-row", { timeout: 8000 });
   const dBefore = downloads.length;
   await A.click('[data-cf-modal="archive"]');
-  await waitFor(() => downloads.length >= dBefore + 6, 15000, "archive");
+  await waitFor(() => downloads.length > dBefore && /\.zip$/.test(downloads[downloads.length - 1] || ""), 15000, "archive zip");
   await sleep(200);
   const toast = await A.evaluate(() => { const t = document.getElementById("cfToast"); return t ? t.textContent : ""; });
   await A.screenshot({ path: path.join(SHOTS, "rehearsal-4-archive.png") });
-  const summary = JSON.parse(fs.readFileSync(path.join(dlDir, "summary.json"), "utf8"));
+  const summary = JSON.parse((await A.evaluate(() => window.ClassFlow.lastArchiveFiles()))["summary.json"]);
   await mark("4 A5 归档（6 文件 + 指纹）", t);
 
   // ---- 5 安全：学生身份调教师接口被拒 ----
