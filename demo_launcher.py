@@ -23,7 +23,7 @@ import webbrowser
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SDK_REL = os.path.join("vendor", "workbuddy-cloud-sdk.global.js")
 PAGES = {
-    "mock": "tests/harness.html",   # 本地 mock 云端（fixture 数据，双窗口共享状态）
+    "mock": "tests/harness.html",   # 本地 mock 云端（默认空数据，可显式载入演示题库；双窗口共享状态）
     "real": "demo.html",            # 正式演示台（真实云端）
     "serve": "demo.html",
 }
@@ -78,7 +78,7 @@ def open_pages(port, mode):
     """mock / real 模式各开两个标签页（教师端+学生端双窗口演示用）。"""
     if mode == "serve":
         return
-    url = base_url(port) + PAGES[mode]
+    url = base_url(port) + PAGES[mode] + ("?fresh=1" if mode == "mock" else "")
     try:
         webbrowser.open(url, new=1)
         time.sleep(0.4)
@@ -96,7 +96,8 @@ def banner(port, mode):
     print("  演示地址 : %s" % url)
     print("  根地址   : %s" % base_url(port))
     if mode == "mock":
-        print("  模式     : 安全演示（本地 mock，不读写线上；数据来自 tests/fixtures）")
+        print("  模式     : 安全演示（本地 mock，不读写线上；默认空数据，已清空上次演示留下的题目/作答/弹幕/名单）")
+        print("  演示题库 : 需要 5 题 + 20 条作答 + 2 条弹幕的示例题库时，在教师端点「载入演示题库」")
     elif mode == "real":
         print("  模式     : 真实云端演示")
         if not has_sdk():

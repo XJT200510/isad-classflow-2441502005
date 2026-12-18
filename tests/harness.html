@@ -8,9 +8,40 @@
 </head>
 <body style="padding:28px 32px;font-family:'Microsoft YaHei',system-ui,sans-serif;color:#123">
   <h1 style="margin:0 0 6px;font-size:22px">ClassFlow 测试台</h1>
-  <p style="margin:0;color:#5a6b7a;font-size:13px">本地 mock 云端（<code>tests/mock-cloud.js</code>）：题目与作答来自 <code>tests/fixtures/</code>，均为虚构数据，不读写线上。</p>
+  <p style="margin:0;color:#5a6b7a;font-size:13px">本地 mock 云端（<code>tests/mock-cloud.js</code>）：默认<strong>空数据</strong>，不保留上次演示的题目 / 选项 / 作答 / 弹幕；不读写线上。</p>
   <p style="margin:10px 0 0;color:#5a6b7a;font-size:13px">右下角为 ClassFlow 工具入口；教师端首次进入先点「在本机设置教师口令」（任意口令，如 <code>demo123</code>）。</p>
+  <div style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <button id="cfDemoSeed" type="button" style="border:1px solid #0e7490;background:#0e7490;color:#fff;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer">载入演示题库（5 题 + 20 条作答 + 2 条弹幕）</button>
+    <button id="cfDemoReset" type="button" style="border:1px solid #cbd8e3;background:#fff;color:#33475b;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer">清空演示数据（题目 / 作答 / 弹幕 / 名单 / 密钥）</button>
+    <span id="cfDemoState" style="font-size:12px;color:#64748b"></span>
+  </div>
   <script src="mock-cloud.js"></script>
   <script src="../classflow.js"></script>
+  <script>
+    (function(){
+      var st = document.getElementById("cfDemoState");
+      function refresh(){
+        try {
+          var raw = localStorage.getItem("cf_mock_state_v1");
+          var d = raw ? JSON.parse(raw) : null;
+          st.textContent = d ? ("当前 mock：" + d.questions.length + " 题 / " + d.answers.length + " 条作答 / " + d.danmaku.length + " 条弹幕") : "当前 mock：空";
+        } catch(e){ st.textContent = "当前 mock：空"; }
+      }
+      refresh();
+      document.getElementById("cfDemoSeed").onclick = function(){
+        if(window.ClassFlowCloud && window.ClassFlowCloud.__loadDemo){ window.ClassFlowCloud.__loadDemo(); refresh(); }
+      };
+      document.getElementById("cfDemoReset").onclick = function(){
+        try {
+          for(var i = localStorage.length - 1; i >= 0; i--){
+            var k = localStorage.key(i);
+            if(k && (k.indexOf("cf_") === 0 || k.indexOf("isad_classflow_") === 0)) localStorage.removeItem(k);
+          }
+        } catch(e){}
+        if(window.ClassFlowCloud && window.ClassFlowCloud.__reset) window.ClassFlowCloud.__reset();
+        location.reload();
+      };
+    })();
+  </script>
 </body>
 </html>

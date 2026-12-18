@@ -40,6 +40,7 @@ async function waitFor(fn, timeout, label) {
   let t = Date.now();
   await A.goto(BASE + "/tests/harness.html", { waitUntil: "load" });
   await A.waitForSelector("#cfToggle");
+  await A.evaluate(() => window.ClassFlowCloud.__loadDemo());   // mock 默认空数据，彩排显式载入演示题库
   await openTools(A);
   await A.click('#cfDock [data-cf="live"]');
   await A.waitForSelector("#cfLiveRole", { state: "visible" });

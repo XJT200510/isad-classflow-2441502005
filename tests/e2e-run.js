@@ -78,6 +78,7 @@ function sha256hex(s) { return crypto.createHash("sha256").update(s).digest("hex
   try {
     await page.goto(BASE + "/tests/harness.html", { waitUntil: "load" });
     await page.waitForSelector("#cfToggle");
+    await page.evaluate(() => window.ClassFlowCloud.__loadDemo());   // mock 默认空数据，测试显式载入演示题库
 
     // ---------- TC-F-001 / TC-F-007：导入预览 ----------
     await openImportFromDock();

@@ -1,9 +1,23 @@
-/* 本地 mock 云端（测试专用）：实现 classflow.js 调用的 ClassFlowCloud 接口。
+/* 本地 mock 云端（测试 / 演示专用）：实现 classflow.js 调用的 ClassFlowCloud 接口。
    数据存 localStorage（cf_mock_state_v1），同浏览器多窗口共享 → 可做「教师端/学生端双窗口」联调。
-   初始数据来自 tests/fixtures（虚构），不连接任何线上服务。 */
+   默认空数据：不保留上次演示 / 测试的题目、选项、作答、弹幕。
+   需要示例题库时，由教师端按钮或测试脚本显式调用 ClassFlowCloud.__loadDemo()。
+   不连接任何线上服务。 */
 (function(){
   var KEY = "cf_mock_state_v1";
-  var SEED = {
+  /* 以 ?fresh=1 打开（一键启动器每次带）：清空上次演示留下的所有 cf_* / isad_classflow_* 键，只清一次并抹掉查询串 */
+  try {
+    if(/[?&]fresh=1(&|$)/.test(location.search)){
+      for(var i = localStorage.length - 1; i >= 0; i--){
+        var k = localStorage.key(i);
+        if(k && (k.indexOf("cf_") === 0 || k.indexOf("isad_classflow_") === 0)) localStorage.removeItem(k);
+      }
+      if(window.history && history.replaceState) history.replaceState(null, "", location.pathname);
+    }
+  } catch(e){}
+  var EMPTY = { questions: [], answerIndex: {}, answers: [], danmaku: [] };
+  /* 演示题库（仅在显式调用 __loadDemo 时载入；来自 tests/fixtures 的虚构数据） */
+  var DEMO = {
     questions: [
   {
     "id": 1,
@@ -75,7 +89,7 @@
   };
   function load(){
     try { var s = localStorage.getItem(KEY); if(s) return JSON.parse(s); } catch(e){}
-    return JSON.parse(JSON.stringify(SEED));
+    return JSON.parse(JSON.stringify(EMPTY));
   }
   function save(st){ try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
   function maxId(arr){ return arr.reduce(function(m, x){ return Math.max(m, x.id); }, 0); }
@@ -155,6 +169,8 @@
       save(st);
       return Promise.resolve(true);
     },
+    __loadDemo: function(){ save(JSON.parse(JSON.stringify(DEMO))); return true; },
+    __reset: function(){ save(JSON.parse(JSON.stringify(EMPTY))); return true; },
     poll: function(task, ms){
       var stopped = false;
       function run(){ if(stopped) return; try { task(); } catch(e){} }
