@@ -17,27 +17,17 @@
   var GH_TOKEN_KEY = "isad_classflow_github_token_v1";
   var STATUS = ["正常", "请假", "缺勤", "迟到", "早退", "其他"];
   var STATUS_CODE = {"正常":"normal", "请假":"leave", "缺勤":"absent", "迟到":"late", "早退":"early", "其他":"other"};
-  var SEEDS = [
-    "欢迎来到《信息系统分析与设计》课堂",
-    "ClassFlow 弹幕已开启，请文明发言",
-    "有疑问可以课后在课程仓库提 Issue",
-    "第 1—9 章实验共用同一项目主线",
-    "记得保存学习进度与练习证据"
-  ];
 
   var state = {
     roster: {课程:"信息系统分析与设计", 更新时间:"", 学生:[]},
     modal: null,
     lastFocus: null,
     toastTimer: null,
-    danmakuOn: false,
-    danmakuTimer: null,
     rosterView: {filter:"全部", keyword:""},
     xlsxPromise: null,
     githubToken: "",
     live: {dmStop:null, qStop:null, lastDm:0, lastQ:0, currentQ:0, dmList:[], fail:0, degraded:false, visBound:false, retry:null},
     dmFilter: "全部",
-    dmTrack: [],
     stage: null
   };
 
@@ -466,7 +456,6 @@
       '<div class="cf-tools" id="cfTools" hidden>' +
         '<button type="button" class="cf-tool" data-cf="roster"><span class="cf-ico">名</span><span>名单</span></button>' +
         '<button type="button" class="cf-tool" data-cf="live"><span class="cf-ico">互</span><span>互动</span></button>' +
-        '<button type="button" class="cf-tool" data-cf="danmaku" aria-pressed="false"><span class="cf-ico">弹</span><span>弹幕</span></button>' +
         '<button type="button" class="cf-tool" data-cf="practice"><span class="cf-ico">练</span><span>练习</span></button>' +
         '<button type="button" class="cf-tool" data-cf="export" title="上传到线上仓库（GitHub）"><span class="cf-ico">云</span><span>上传</span></button>' +
       '</div>' +
@@ -498,7 +487,6 @@
       var action = btn.getAttribute("data-cf");
       if(action === "roster"){ hasRoster() ? openRoster() : openImport(); }
       else if(action === "live") openLiveEntry();
-      else if(action === "danmaku") toggleDanmaku(btn);
       else if(action === "practice") openPractice();
       else if(action === "export") openUploadModal();
     });
@@ -594,16 +582,6 @@
       else if(a === "import") openImport();
       else if(a === "reload") loadFromRepo(false).catch(function(){});
       else if(a === "rebind") saveToRepo(true);  /* 本地目录备用路径 */
-      else if(a === "send"){
-        var input = byId("cfDanmakuText");
-        if(input && input.value.trim()){ shoot(input.value.trim()); input.value = ""; input.focus(); }
-        else toast("请输入弹幕内容", "warn");
-      }
-      else if(a === "stop"){
-        var dockBtn = document.querySelector('#cfDock [data-cf="danmaku"]');
-        closeModal();
-        toggleDanmaku(dockBtn);
-      }
       else if(a === "clear"){
         if(confirm("确定清空本机名单吗？仓库中的 JSON 文件不会被删除。")){
           state.roster.学生 = [];
@@ -1016,7 +994,7 @@
         if(!rows.length) return;
         rows.forEach(function(r){
           state.live.lastDm = Math.max(state.live.lastDm, r.id);
-          if(r.visible !== false && (id.role === "teacher" || r.nickname !== id.nickname)) shoot(r.content, { name: r.nickname });
+          /* 页面不再飘屏：弹幕只在教师端弹幕管理台 / 课堂大屏 / 学生端已发送列表中呈现 */
         });
         if(id.role === "teacher") refreshTeacherList();
       }).catch(gDm.fail);
@@ -1574,7 +1552,6 @@
       f.value = ""; updateDmLen();
       var id = liveIdentity();
       var who = (id && id.nickname) || "我";
-      shoot(text, { name: who });
       var list = byId("cfSentList");
       if(list){
         var item = document.createElement("span");
@@ -1611,13 +1588,9 @@
     };
   }
 
-  /* ---------------- 弹幕 ---------------- */
+  /* ---------------- 弹幕工具函数（大屏 / 列表共用） ---------------- */
   var AVATAR_COLORS = ["#2dd4bf", "#60a5fa", "#fbbf24", "#f87171", "#c084fc", "#38bdf8", "#f472b6", "#34d399"];
   var QUICK_DM = ["没听懂", "再讲一遍", "选 B", "同意", "有疑问"];
-  var STAGE_DEMO = [
-    ["张伟", "这道题选 B 吗？"], ["李娜", "老师再讲一遍第 3 题"], ["王强", "这个知识点考吗？"],
-    ["赵敏", "需求分析的核心产出是什么？"], ["陈晨", "用例图这块没听懂"], ["刘洋", "同意，再举个例子"]
-  ];
   function avatarColor(name){
     var s = String(name || "?"), h = 0;
     for(var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -1628,98 +1601,6 @@
     var idx = 0;
     for(var i = 1; i < free.length; i++){ if(free[i] < free[idx]) idx = i; }
     return idx;
-  }
-  function shoot(text, opts){
-    var layer = byId("cfDanmaku");
-    if(!layer || layer.hidden || !text) return;
-    opts = opts || {};
-    var name = opts.name || "本机";
-    var lanes = 7, now = Date.now();
-    if(!state.dmTrack || state.dmTrack.length !== lanes){
-      state.dmTrack = [];
-      for(var k = 0; k < lanes; k++) state.dmTrack.push(0);
-    }
-    var lane = pickLane(state.dmTrack, now);
-    var dur = Math.max(9, Math.min(15, 8 + String(text).length * 0.18));
-    state.dmTrack[lane] = now + dur * 520;
-    var item = document.createElement("span");
-    item.className = "cf-danmaku-item";
-    item.style.top = (5 + lane * (78 / lanes)) + "%";
-    item.style.animationDuration = dur + "s";
-    item.style.setProperty("--c", avatarColor(name));
-    item.innerHTML = '<i class="cf-dm-ava">' + esc(initialOf(name)) + '</i><b class="cf-dm-who">' + esc(name) + '</b><span>' + esc(text) + '</span>';
-    layer.appendChild(item);
-    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-      item.classList.add("is-static");
-      setTimeout(function(){ if(item.parentNode) item.remove(); }, 3200);
-    } else {
-      item.addEventListener("animationend", function(){ item.remove(); });
-    }
-  }
-  function toggleDanmaku(btn){
-    state.danmakuOn = !state.danmakuOn;
-    var layer = byId("cfDanmaku");
-    if(!layer){
-      layer = document.createElement("div");
-      layer.id = "cfDanmaku";
-      layer.className = "cf-danmaku";
-      layer.hidden = true;
-      layer.setAttribute("aria-hidden", "true");
-      document.body.appendChild(layer);
-    }
-    layer.hidden = !state.danmakuOn;
-    if(btn){
-      btn.classList.toggle("on", state.danmakuOn);
-      btn.setAttribute("aria-pressed", String(state.danmakuOn));
-    }
-    if(state.danmakuOn){
-      shoot("ClassFlow 弹幕已开启");
-      state.danmakuTimer = setInterval(function(){
-        shoot(SEEDS[Math.floor(Math.random() * SEEDS.length)]);
-      }, 2800);
-      openDanmakuInput();
-    }else{
-      clearInterval(state.danmakuTimer);
-      state.danmakuTimer = null;
-      layer.innerHTML = "";
-      toast("弹幕已关闭");
-    }
-  }
-  function openDanmakuInput(){
-    var body =
-      '<p class="cf-sub">弹幕仅在本机页面飘屏，不上传、不共享；如需投屏展示，可点下方「打开弹幕墙」。</p>' +
-      '<div class="cf-compose">' +
-        '<label class="cf-field cf-tight"><span>弹幕内容</span>' +
-          '<div class="cf-input-wrap"><input id="cfDanmakuText" type="text" maxlength="60" autocomplete="off" placeholder="例如：这道题我选 B，对吗？">' +
-          '<span class="cf-input-count" id="cfDanmakuLen">0/60</span></div></label>' +
-        '<div class="cf-quick" aria-label="快捷弹幕">' + QUICK_DM.map(function(q){
-          return '<button type="button" class="cf-chip" data-dm-quick="' + esc(q) + '">' + esc(q) + '</button>';
-        }).join("") + '</div>' +
-      '</div>';
-    var foot =
-      '<button type="button" class="cf-btn" data-cf-modal="send">发送弹幕</button>' +
-      '<button type="button" class="cf-btn ghost" data-cf-modal="stage">打开课堂大屏</button>' +
-      '<button type="button" class="cf-btn ghost" data-cf-modal="stop">关闭弹幕</button>' +
-      '<button type="button" class="cf-btn ghost" data-cf-modal="close">关闭面板</button>';
-    openModal("课堂弹幕", body, foot);
-    var f = byId("cfDanmakuText");
-    function upd(){ var c = byId("cfDanmakuLen"); if(c) c.textContent = f.value.length + "/60"; }
-    f.addEventListener("input", upd);
-    f.addEventListener("keydown", function(e){
-      if(e.key === "Enter"){
-        e.preventDefault();
-        if(f.value.trim()){ shoot(f.value.trim(), { name: "本机" }); f.value = ""; upd(); f.focus(); }
-        else toast("请输入弹幕内容", "warn");
-      }
-    });
-    var mb = state.modal.querySelector(".cf-modal-body");
-    mb.addEventListener("click", function(e){
-      var q = e.target.closest ? e.target.closest("[data-dm-quick]") : null;
-      if(!q) return;
-      var v = q.getAttribute("data-dm-quick");
-      shoot(v, { name: "本机" });
-      toast("已发送弹幕：" + v);
-    });
   }
 
   /* ---------------- 课堂大屏（题目 + 实时统计 + 弹幕 一体化） ---------------- */

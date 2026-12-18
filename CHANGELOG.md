@@ -17,6 +17,16 @@
 
 > 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
 
+## [1.5.1] - 2026-12-18
+
+### 移除（页面侧边的飘屏弹幕）
+- 删除工具条「弹幕」按钮（`data-cf="danmaku"`）及 `toggleDanmaku` / `openDanmakuInput` / `shoot` 与 `SEEDS` 示例语料；页面不再创建 `#cfDanmaku` 飘屏层
+- 弹幕统一只在三处呈现：**课堂大屏右侧**、**教师端弹幕管理台**、**学生端已发送列表**；学生 / 教师发送后不再在页面边缘飞出胶囊（避免盖住教材与弹窗）
+- 清理 `wireFoot` 的 `send` / `stop` 分支与 `state.danmakuOn / danmakuTimer / dmTrack`
+- 工具条保留 4 项：名单 / 互动 / 练习 / 上传；实测 `TOOLS=["roster","live","practice","export"]`，发送弹幕后 `#cfDanmaku` 不存在、`.cf-danmaku-item` 为 0
+- 回归：单测 53 条、E2E 21 PASS / 0 FAIL / 1 SKIP、双窗口彩排通过
+- 文档：D4 §3.0 移除本机飘屏行并注明、05 README、SUBMISSION
+
 ## [1.5.0] - 2026-12-18
 
 ### 重构（课堂大屏：题目与弹幕合并为一屏）
