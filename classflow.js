@@ -35,7 +35,7 @@
     rosterView: {filter:"全部", keyword:""},
     xlsxPromise: null,
     githubToken: "",
-    live: {dmStop:null, qStop:null, lastDm:0, lastQ:0, currentQ:0, dmList:[]}
+    live: {dmStop:null, qStop:null, lastDm:0, lastQ:0, currentQ:0, dmList:[], fail:0, degraded:false, visBound:false, retry:null}
   };
 
   function cloud(){ return window.ClassFlowCloud || null; }
@@ -533,6 +533,8 @@
   function wireFoot(){
     var foot = state.modal.querySelector(".cf-modal-foot");
     function handle(e){
+      var cc = e.target.closest ? e.target.closest("[data-clue-clear]") : null;
+      if(cc){ clearClue(cc.getAttribute("data-clue-clear")); return; }
       var b = e.target.closest ? e.target.closest("[data-cf-modal]") : null;
       if(!b) return;
       var a = b.getAttribute("data-cf-modal");
@@ -950,24 +952,52 @@
     if(!id || !hasCloud()) return;
     state.live.lastDm = 0;
     state.live.lastQ = 0;
-    state.live.dmStop = cloud().poll(function(){
+    state.live.fail = 0;
+    state.live.degraded = false;
+
+    function makeGuard(){
+      var f = 0, degraded = false;
+      return {
+        ok: function(){ if(f){ f = 0; degraded = false; } },
+        fail: function(){
+          f++;
+          if(f >= 3 && !degraded){
+            degraded = true;
+            toast("云端同步已连续失败 " + f + " 次，已切换为本地弹幕兜底（仍会自动重试）", "warn");
+          }
+        }
+      };
+    }
+    var gDm = makeGuard(), gQ = makeGuard();
+    function pullDm(){
       return cloud().fetchDanmaku(state.live.lastDm).then(function(rows){
+        gDm.ok();
         if(!rows.length) return;
         rows.forEach(function(r){
           state.live.lastDm = Math.max(state.live.lastDm, r.id);
           if(r.visible !== false && (id.role === "teacher" || r.nickname !== id.nickname)) shoot(r.content);
         });
         if(id.role === "teacher") refreshTeacherList();
-      });
-    });
-    state.live.qStop = cloud().poll(function(){
+      }).catch(gDm.fail);
+    }
+    function pullQ(){
       return cloud().fetchQuestions(state.live.lastQ).then(function(rows){
+        gQ.ok();
         if(!rows.length) return;
         rows.forEach(function(r){ state.live.lastQ = Math.max(state.live.lastQ, r.id); });
         if(id.role === "student") showIncomingQuestion(rows[rows.length - 1]);
         else refreshTeacherList();
+      }).catch(gQ.fail);
+    }
+    state.live.retry = function(){ pullDm(); pullQ(); };
+    state.live.dmStop = cloud().poll(pullDm);
+    state.live.qStop = cloud().poll(pullQ);
+    if(!state.live.visBound && document.addEventListener){
+      state.live.visBound = true;
+      document.addEventListener("visibilitychange", function(){
+        if(!document.hidden && state.live && state.live.retry) state.live.retry();
       });
-    });
+    }
   }
   function refreshTeacherList(){
     var m = state.modal;
@@ -1017,7 +1047,7 @@
       '<button type="button" class="cf-btn" data-cf-modal="livePublish">发布题目</button>' +
       '<h4 class="cf-h4">弹幕管理</h4><div id="cfLiveDmList" class="cf-live-list"><div class="cf-empty">加载中…</div></div>' +
       '<h4 class="cf-h4">已发布题目</h4><div id="cfLiveQuestionList" class="cf-live-list"><div class="cf-empty">加载中…</div></div>' +
-      '<h4 class="cf-h4">课堂数据归档</h4><p class="cf-sub">将名单、考勤、弹幕、题目、答卷按 xAPI 结构归档为 6 个 JSON / JSONL 文件；学号经 SHA-256 脱敏，姓名仅保留姓氏。</p>';
+      '<h4 class="cf-h4">课堂数据归档</h4><p class="cf-sub">将名单、考勤、弹幕、题目、答卷按 xAPI 结构归档为 6 个 JSON / JSONL 文件；学号经 HMAC-SHA-256 假名化（密钥仅存本机），姓名仅保留姓氏。</p>';
     var foot = '<button type="button" class="cf-btn" data-cf-modal="archive">归档课堂数据</button>' +
       '<button type="button" class="cf-btn ghost" data-cf-modal="close">关闭</button>';
     openModal("课堂互动 · 教师端", body, foot);

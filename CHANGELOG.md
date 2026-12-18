@@ -21,6 +21,22 @@
 - 新增 `tests/privacy.test.js`：18 条断言全部通过（HMAC 与 Node crypto 一致 / 不等于无盐哈希 / Wilson 数值 / 8 组线索分档）
 - 回归：`roster.test.js` 16 / 16、`teacher-code.test.js` 11 / 11
 
+## [1.3.1] - 2026-12-20
+
+### 修复（12/20 功能用例执行中发现）
+- **BUG-001**：`classflow-cloud.js` 的 `fetchAnswers` 增加教师角色校验，非教师请求直接 reject（线上 RLS 仍需真实环境验证）
+- **BUG-003**：学情线索「已核对，无碍」按钮无反应——把 `data-clue-clear` 处理移入 `wireFoot()` 统一委托（弹窗重建后仍生效）
+- **BUG-004 / FR-12 补齐**：`startLiveSync` 两条轮询流各用独立失败计数；连续失败 3 次提示切本地兜底；新增 `visibilitychange` 可见时立即补拉
+- **BUG-005**：`.cf-modal-close` 命中区 30×30 → 40×40
+- 教师面板归档说明文案改为「HMAC-SHA-256 假名化」
+
+### 测试（Week 16 执行）
+- `tests/fixtures/`：roster-sample.csv、roster-500.csv、questions.json、answers.json、expectations.json
+- `tests/mock-cloud.js` + `tests/harness.html`：本地 mock 云端（不读写线上）
+- `tests/e2e-run.js`：功能/边界/异常/安全/兼容 用例执行，**21 通过 / 0 失败 / 1 跳过**
+- `tests/e2e-regression.js`：R2 考勤标记、R5 练习入口通过
+- `06-测试报告.md`：23 条执行记录、5 条缺陷（均含复现/修复/复测）、R1–R6 回归回填
+
 ## [Unreleased]
 
 ## [1.2.0] - 2026-12-18

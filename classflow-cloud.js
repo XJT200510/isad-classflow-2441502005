@@ -187,6 +187,7 @@
     }).then(unwrap);
   }
   function fetchAnswers(questionId){
+    if(!state.identity || state.identity.role !== "teacher") return Promise.reject(new Error("仅教师可查看作答统计"));
     return ensureClient().then(function(c){
       return c.database.from("cf_answers")
         .select("id, question_id, display_name, choice, created_at")

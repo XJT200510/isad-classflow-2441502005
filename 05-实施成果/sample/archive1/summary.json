@@ -1,0 +1,47 @@
+{
+  "room": "ISAD",
+  "date": "2026-12-18",
+  "students": 8,
+  "danmaku": 2,
+  "questions": 5,
+  "answers": 20,
+  "attemptCount": 1,
+  "generatedAt": "2026-12-18T09:41:50.710Z",
+  "pseudonym": {
+    "alg": "HMAC-SHA-256",
+    "truncatedBits": 40,
+    "keyId": "58c07291",
+    "domain": "ISAD",
+    "note": "假名化不是匿名化：密钥仅存教师本机，不入归档、不入仓库"
+  },
+  "files": [
+    {
+      "name": "answers.jsonl",
+      "sha256": "a98f30bf340373b3cf1758ed1db63316afb93f29de6048ebf0d43f090f696aff",
+      "bytes": 6190
+    },
+    {
+      "name": "attendance.json",
+      "sha256": "44bc0fd5e2f5e12e514c18c520ebb1b9bd00c391839727eb0e1deacc37621798",
+      "bytes": 951
+    },
+    {
+      "name": "danmaku.jsonl",
+      "sha256": "711084a1f7e22ddda4d70348a0845ceea2032b56ea231dc2cc1c04ffc3295496",
+      "bytes": 568
+    },
+    {
+      "name": "questions.json",
+      "sha256": "be118a93af69db6d74603021f215b6135ada4883cd3096448576717c09223d73",
+      "bytes": 1054
+    },
+    {
+      "name": "roster.json",
+      "sha256": "ecc729da0a7a446a476a238694393a4c0e1beb6101d5ebd87281327eb4e12662",
+      "bytes": 1266
+    }
+  ],
+  "prevChainHash": null,
+  "chainHash": "2041d0232d26611d0623d78275b5fb6c8231d9fada9e2414bcccaaaf2b48aeb4",
+  "archiveId": "2041d0232d26"
+}

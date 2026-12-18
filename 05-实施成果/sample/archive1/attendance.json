@@ -1,0 +1,54 @@
+{
+  "room": "ISAD",
+  "date": "2026-12-18",
+  "records": [
+    {
+      "id": "stu-33df239592",
+      "name": "张**",
+      "status": "正常",
+      "remark": ""
+    },
+    {
+      "id": "stu-2c06683a54",
+      "name": "李**",
+      "status": "正常",
+      "remark": ""
+    },
+    {
+      "id": "stu-98b2e3be51",
+      "name": "王**",
+      "status": "正常",
+      "remark": ""
+    },
+    {
+      "id": "stu-29e4e47633",
+      "name": "赵**",
+      "status": "正常",
+      "remark": ""
+    },
+    {
+      "id": "stu-2e1bee3a0a",
+      "name": "陈**",
+      "status": "正常",
+      "remark": ""
+    },
+    {
+      "id": "stu-3914b50e3f",
+      "name": "刘**",
+      "status": "正常",
+      "remark": ""
+    },
+    {
+      "id": "stu-6f1f5d7e8c",
+      "name": "周**",
+      "status": "正常",
+      "remark": ""
+    },
+    {
+      "id": "stu-d1438c4b4b",
+      "name": "郑**",
+      "status": "正常",
+      "remark": ""
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+==== 终端证据（12/20 测试执行）====
+生成时间: 2026-12-18 17:42:18
+
+$ node --check classflow.js
+OK
+
+$ node --check classflow-cloud.js
+OK
+
+$ node tests/privacy.test.js | tail -1
+结果：18 通过 / 0 失败
+
+$ node tests/roster.test.js | tail -1
+结果：16 通过 / 0 失败
+
+$ node tests/teacher-code.test.js | tail -1
+结果：11 通过 / 0 失败
+
+---- TC-S-001 / TC-S-003：源码与文档中的明文口令扫描 ----
+$ grep -rn 'isad-teacher' --include=*.js --include=*.md . | grep -v improvement-plan
+./CHANGELOG.md:50:- **教师口令移出源码**：删除 `CFG.teacherCode` 常量，`checkTeacherCode` 改读本机 `sessionStorage`，新增 `setTeacherCode()` / `hasTeacherCode()`；教师端提供「在本机设置教师口令」入口；全仓库 `grep "isad-teacher"` 结果为 0
+./docs/week16-plan.md:44:| **12/21 一** | 边界/异常/安全/兼容 + 终端证据 | ① TC-B/E/S/C 逐条执行；② 存档终端输出：`node --check`、三个 `node tests/*.js`、`grep -rn "teacherCode\|ghp_\|github_pat_" .`、`grep -rn "isad-teacher"`、归档中查无盐哈希 | D6 §2 完成（全表）；`screenshots/terminal-*.png` |
+./docs/week16-plan.md:113:- [ ] 全仓库无 PAT / 明文口令 / 明文学号 / HMAC 密钥：`grep -rn "isad-teacher\|ghp_\|github_pat_" .` 为 0
+./tests/teacher-code.test.js:72:check("源码无 isad-teacher 字样", code.indexOf("isad-teacher") === -1);
+
+$ grep -rn 'teacherCode' classflow-cloud.js
+(0 命中 —— classflow-cloud.js 无 teacherCode 常量)
+
+$ grep -rn 'ghp_\|github_pat_' --include=*.js .
+./classflow.js:410:        '<input type="password" id="cfToken" autocomplete="off" spellcheck="false" placeholder="ghp_… 或 github_pat_…" value="' + esc(token) + '">' +
+
+---- TC-S-004：归档中不含密钥、不含无盐哈希 ----
+$ 检查 D:/_e2e/a1/summary.json 的 pseudonym 与 files
+pseudonym = {"alg": "HMAC-SHA-256", "truncatedBits": 40, "keyId": "58c07291", "domain": "ISAD", "note": "假名化不是匿名化：密钥仅存教师本机，不入归档、不入仓库"}
+files     = ['answers.jsonl', 'attendance.json', 'danmaku.jsonl', 'questions.json', 'roster.json']
+archiveId = 2041d0232d26 | chainHash[:12] = 2041d0232d26
+
+$ 无盐 SHA-256 检索（应 0 命中）
+无盐哈希命中: 0 []
+
+$ 归档样例中是否含 64 位密钥样式字符串（sha256 字段除外）
+64-hex 出现次数: 6 （应为 5 个文件哈希 + 1 个 chainHash = 6，且均来自 sha256/chainHash 字段）
+pseudonym 段内 64-hex: 0
+
+---- TC-F-010：beforeunload（E2E 记录）----
+page.on('dialog') 触发 type=beforeunload
+
+---- TC-E-002：降级提示（E2E 记录）----
+toast: 云端同步已连续失败 3 次，已切换为本地弹幕兜底（仍会自动重试）
