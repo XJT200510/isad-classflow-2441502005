@@ -29,6 +29,14 @@ python -m http.server 8000            # 或：python demo_launcher.py --mode moc
 
 > **这些是本机地址（`localhost` / `127.0.0.1`），不是在互联网上公开的链接**：必须先在演示机上运行 `start-demo.bat`（或 `python -m http.server 8000`）后才能打开；在 GitHub 页面上直接点击打不开是正常的。
 
+**方式 C：在线演示（GitHub Pages，两台电脑用这个）**——仓库已开启 Pages（根目录 `.nojekyll`），两台电脑打开同一地址即可通过云端互通：
+
+- 真实云端演示（跨设备）：`https://xjt200510.github.io/isad-classflow-2441502005/demo.html`
+- 本地 mock（单机两个窗口共享，不碰线上）：`https://xjt200510.github.io/isad-classflow-2441502005/tests/harness.html?fresh=1`
+- 数字教材：`https://xjt200510.github.io/isad-classflow-2441502005/`
+
+**两台电脑步骤**：双方打开 `demo.html` → 右下角「课堂」→ 教师端选教师并「在本机设置教师口令」、学生端选学生 → **填同一个课堂号**（建议新建一个测试课堂号如 `ISAD1218`，避免与默认 `ISAD` 里的旧数据混在一起）→ 进入后教师发题/发弹幕、学生作答，约 2 秒同步。注意：教师口令只存在各自浏览器本机；Pages 上云端 SDK 由 CDN 加载（本仓库不分发 SDK），需要联网。
+
 > **运行前须知**：`vendor/workbuddy-cloud-sdk.global.js` 由课程组发放、内含平台 AppID，**不在本仓库分发**（见 `vendor/README.md`）。从基线仓库复制到 `vendor/` 后云端互动可用；缺失时名单、考勤、统计、归档等本地功能不受影响。
 
 > 不要用 `file://` 直接打开，浏览器会对 `fetch` 与模块加载做同源限制。

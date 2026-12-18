@@ -36,12 +36,28 @@
       document.head.appendChild(s);
     });
   }
+  /* SDK 候选路径（按顺序尝试）：页面在 tests/ 下用 ../vendor，根页面用 vendor；
+     本地没有 SDK 文件（仓库不入库）时最后回退 CDN —— GitHub Pages 上也是走 CDN */
+  function sdkCandidates(){
+    var p = String(location.pathname || "").replace(/[?#].*$/, "");
+    var list = [];
+    if(/\/tests\//.test(p)) list.push("../vendor/workbuddy-cloud-sdk.global.js");
+    else list.push("vendor/workbuddy-cloud-sdk.global.js");
+    list.push("../vendor/workbuddy-cloud-sdk.global.js");
+    list.push(CFG.sdkCdn);
+    return list;
+  }
+  function loadFirst(list, idx){
+    idx = idx || 0;
+    if(idx >= list.length) return Promise.reject(new Error("云端 SDK 加载失败"));
+    return loadScript(list[idx]).catch(function(){ return loadFirst(list, idx + 1); });
+  }
   function ensureClient(){
     if(state.client) return Promise.resolve(state.client);
     if(state.readyPromise) return state.readyPromise;
     state.readyPromise = (window.WorkBuddyCloud
         ? Promise.resolve(true)
-        : loadScript(CFG.sdkLocal).catch(function(){ return loadScript(CFG.sdkCdn); })
+        : loadFirst(sdkCandidates())
       ).then(function(){
         if(!window.WorkBuddyCloud || typeof window.WorkBuddyCloud.createWorkBuddyCloud !== "function"){
           throw new Error("云端 SDK 未就绪");

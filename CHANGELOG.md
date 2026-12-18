@@ -17,6 +17,14 @@
 
 > 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
 
+## [1.6.2] - 2026-12-18
+
+### 部署（GitHub Pages 在线演示）
+- 新增根目录 `.nojekyll`：Pages 按静态文件原样发布（不经过 Jekyll 处理，中文目录 `html教材/` 不被忽略）
+- `classflow-cloud.js`：云端 SDK 加载改为候选路径依次尝试——`tests/` 页面优先 `../vendor/`、根页面优先 `vendor/`，都没有再回退 jsDelivr CDN（Pages 上走 CDN，本机有本地 SDK 时不再产生 404 噪音）
+- 实测：本机 `demo.html` 无 4xx/5xx，真实云端只读请求成功（`ISAD`：3 条弹幕/4 题）；`tests/harness.html` mock 正常
+- 文档：README 新增「方式 C：在线演示（GitHub Pages，两台电脑）」与跨设备步骤；DEMO-CHECKLIST 新增 §5.5 备选流程
+
 ## [1.6.1] - 2026-12-18
 
 ### 修复（学生重开面板 / 退出后重新登录看不到题目，无法作答）
