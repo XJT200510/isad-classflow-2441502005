@@ -455,6 +455,7 @@
     dock.innerHTML =
       '<div class="cf-tools" id="cfTools" hidden>' +
         '<button type="button" class="cf-tool" data-cf="roster"><span class="cf-ico">名</span><span>名单</span></button>' +
+        '<button type="button" class="cf-tool" data-cf="class"><span class="cf-ico">堂</span><span>课堂</span></button>' +
         '<button type="button" class="cf-tool" data-cf="live"><span class="cf-ico">互</span><span>互动</span></button>' +
         '<button type="button" class="cf-tool" data-cf="practice"><span class="cf-ico">练</span><span>练习</span></button>' +
         '<button type="button" class="cf-tool" data-cf="export" title="上传到线上仓库（GitHub）"><span class="cf-ico">云</span><span>上传</span></button>' +
@@ -486,7 +487,13 @@
       if(!btn) return;
       var action = btn.getAttribute("data-cf");
       if(action === "roster"){ hasRoster() ? openRoster() : openImport(); }
-      else if(action === "live") openLiveEntry();
+      else if(action === "class") openClassHome();
+      else if(action === "live"){
+        var id0 = liveIdentity();
+        if(!id0){ openLiveEntry(); toast("请先登录课堂，再进入互动", "warn"); }
+        else if(id0.role === "teacher") openDanmakuStage();
+        else openStudentPanel(id0);
+      }
       else if(action === "practice") openPractice();
       else if(action === "export") openUploadModal();
     });
@@ -549,6 +556,9 @@
       else if(a === "liveSend") sendLive();
       else if(a === "liveBack") openTeacherPanel(liveIdentity());
       else if(a === "stage") openDanmakuStage();
+      else if(a === "classStage") openDanmakuStage();
+      else if(a === "classDesk") openTeacherPanel(liveIdentity());
+      else if(a === "logout"){ cloud().clearIdentity(); stopLiveSync(); closeModal(); toast("已退出课堂"); }
       else if(a === "demoSeed"){
         if(cloud() && cloud().__loadDemo){
           cloud().__loadDemo();
@@ -912,6 +922,23 @@
   function hasCloud(){ return !!cloud(); }
   function liveIdentity(){ return hasCloud() ? cloud().getIdentity() : null; }
 
+  function openClassHome(){
+    if(!hasCloud()){ toast("互动模块未加载", "warn"); return; }
+    var id = liveIdentity();
+    if(!id){ openLiveEntry(); return; }
+    var isT = id.role === "teacher";
+    var body =
+      '<div class="cf-live-head"><span class="cf-badge' + (isT ? " teacher" : "") + '">' + (isT ? "教师" : "学生") + '</span> 课堂 ' +
+        esc(id.room || cloud().config.defaultRoom) + ' · ' + esc(id.nickname) + '</div>' +
+      '<p class="cf-sub">已登录课堂。点工具条「互动」直接进入课堂大屏；教师可在「教师工作台」发布题目、管理弹幕与归档。</p>' +
+      '<div class="cf-class-actions">' +
+        '<button type="button" class="cf-btn" data-cf-modal="classStage">进入课堂大屏</button>' +
+        (isT ? '<button type="button" class="cf-btn ghost" data-cf-modal="classDesk">教师工作台</button>' : '') +
+        '<button type="button" class="cf-btn ghost" data-cf-modal="liveSwitch">切换身份 / 重新登录</button>' +
+        '<button type="button" class="cf-btn danger" data-cf-modal="logout">退出课堂</button>' +
+      '</div>';
+    openModal("课堂身份", body, '<button type="button" class="cf-btn ghost" data-cf-modal="close">关闭</button>');
+  }
   function openLiveEntry(){
     if(!hasCloud()){ toast("互动模块未加载", "warn"); return; }
     var id = liveIdentity();
@@ -930,7 +957,7 @@
     var foot =
       '<button type="button" class="cf-btn ghost" data-cf-modal="close">取消</button>' +
       '<button type="button" class="cf-btn" data-cf-modal="liveEnter">进入课堂</button>';
-    openModal("进入课堂互动", body, foot);
+    openModal("登录课堂", body, foot);
     var role = byId("cfLiveRole");
     role.addEventListener("change", function(){ byId("cfTeacherGate").hidden = role.value !== "teacher"; });
     var setTc = byId("cfSetTeacherCode");
@@ -955,8 +982,9 @@
     }
     cloud().setIdentity(role, room, name);
     startLiveSync();
-    openLivePanel();
     toast("已进入课堂：" + (room || cloud().config.defaultRoom));
+    if(role === "teacher") openDanmakuStage();
+    else openLivePanel();
   }
   function stopLiveSync(){
     if(state.live.dmStop){ state.live.dmStop(); state.live.dmStop = null; }
@@ -1624,13 +1652,25 @@
         '<span class="cf-stage-meta" id="cfStageMeta">课堂 ' + esc(room) + ' · ' + esc(who) + (id ? "" : " · 未进入课堂") + '</span>' +
         '<span class="cf-stage-count"><b id="cfStageCount">0</b> 条弹幕</span>' +
         '<span class="cf-stage-actions">' +
+          (isTeacher ? '<button type="button" data-stage="publish">＋ 发布题目</button><button type="button" data-stage="desk">教师工作台</button>' : '') +
           '<button type="button" data-stage="pause">暂停弹幕</button>' +
           '<button type="button" data-stage="clear">清屏</button>' +
           '<button type="button" data-stage="close">退出</button>' +
         '</span>' +
       '</header>' +
       '<div class="cf-stage-body">' +
-        '<section class="cf-stage-q" id="cfStageQ" aria-label="当前题目与实时统计"><div class="cf-stage-q-empty">加载中…</div></section>' +
+        '<div class="cf-stage-left">' +
+          '<section class="cf-stage-q" id="cfStageQ" aria-label="当前题目与实时统计"><div class="cf-stage-q-empty">加载中…</div></section>' +
+          (isTeacher
+            ? '<form class="cf-stage-publish" id="cfStagePublish" hidden>' +
+                '<div class="cf-stage-pub-head"><b>发布随堂题</b><span>发布后立即出现在大屏与学生端</span></div>' +
+                '<textarea id="cfStageQStem" rows="2" maxlength="500" placeholder="题干，例如：需求分析阶段的核心产出是什么？"></textarea>' +
+                '<textarea id="cfStageQOpts" rows="4" placeholder="选项，每行一个（A/B/C/D）&#10;需求规格说明书&#10;项目计划&#10;测试报告&#10;用户手册"></textarea>' +
+                '<div class="cf-stage-pub-row"><label>正确答案 <select id="cfStageQAns"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></label>' +
+                '<span class="cf-stage-pub-btns"><button type="button" class="ghost" data-stage="publishCancel">取消</button><button type="submit">发布题目</button></span></div>' +
+              '</form>'
+            : '') +
+        '</div>' +
         '<section class="cf-stage-wall" aria-label="弹幕墙">' +
           '<div class="cf-stage-lanes" id="cfStageLanes" aria-hidden="true"></div>' +
           '<div class="cf-stage-foot">' +
@@ -1810,6 +1850,12 @@
         b.textContent = st.paused ? "继续弹幕" : "暂停弹幕";
         b.classList.toggle("on", st.paused);
       }
+      else if(a === "desk"){ closeDanmakuStage(); openTeacherPanel(id); }
+      else if(a === "publish"){
+        var pf = byId("cfStagePublish");
+        if(pf){ pf.hidden = !pf.hidden; if(!pf.hidden){ var stemI = byId("cfStageQStem"); if(stemI) stemI.focus(); } }
+      }
+      else if(a === "publishCancel"){ var pf2 = byId("cfStagePublish"); if(pf2) pf2.hidden = true; }
       else if(a === "prev"){ if(st.qIndex > 0){ st.qIndex--; refreshStageQ(); } }
       else if(a === "next"){ if(st.qIndex < st.qs.length - 1){ st.qIndex++; refreshStageQ(); } }
     });
@@ -1830,6 +1876,24 @@
         inp.focus();
       });
     });
+    var pubForm = byId("cfStagePublish");
+    if(pubForm){
+      pubForm.addEventListener("submit", function(e){
+        e.preventDefault();
+        var stemEl = byId("cfStageQStem"), optsEl = byId("cfStageQOpts"), ansEl = byId("cfStageQAns");
+        var stem = stemEl.value.trim();
+        if(!stem){ toast("请输入题干", "warn"); stemEl.focus(); return; }
+        var list = optsEl.value.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+        if(list.length < 2){ toast("至少填写两个选项（每行一个）", "warn"); optsEl.focus(); return; }
+        cloud().publishQuestion({ stem: stem, options: list, answer_index: ansEl.value }).then(function(){
+          stemEl.value = ""; optsEl.value = ""; ansEl.value = "0";
+          pubForm.hidden = true;
+          st.qid = null;                       // 发布后自动切到最新题目
+          loadStageQuestions();
+          toast("题目已发布，已切到新题");
+        }).catch(function(err){ toast((err && err.message) || "发布失败", "warn"); });
+      });
+    }
     st.onKey = function(e){
       if(!state.stage || !state.stage.open) return;
       if(e.key === "Escape"){ closeDanmakuStage(); return; }

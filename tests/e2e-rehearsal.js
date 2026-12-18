@@ -51,6 +51,8 @@ async function waitFor(fn, timeout, label) {
   await A.fill("#cfLiveName", "教师");
   await A.fill("#cfTeacherCode", "test-teacher");
   await A.click('[data-cf-modal="liveEnter"]');
+  await A.waitForSelector("#cfStage", { timeout: 8000 });             // 教师登录后直接进入课堂大屏
+  await A.click('[data-stage="desk"]');                                // 顶栏「教师工作台」
   await A.waitForSelector("#cfLiveQuestionList .cf-q-row", { timeout: 8000 });
   await mark("0 进入教师端（含本机设置口令）", t);
 
@@ -81,9 +83,11 @@ async function waitFor(fn, timeout, label) {
   await B.fill("#cfLiveName", "王五");
   await B.click('[data-cf-modal="liveEnter"]');
   await B.waitForSelector(".cf-modal-body", { state: "visible" });
-  // 教师重新打开互动面板（身份已保留，直接进教师端）
+  // 教师点「互动」→ 课堂大屏 → 顶栏「教师工作台」
   await openTools(A);
   await A.click('#cfDock [data-cf="live"]');
+  await A.waitForSelector("#cfStage", { timeout: 8000 });
+  await A.click('[data-stage="desk"]');
   await A.waitForSelector("#cfLiveQuestionList .cf-q-row", { timeout: 8000 });
   await A.fill("#cfQStem", "课堂小测：需求分析阶段的核心产出是什么？");
   await A.fill("#cfQOpts", "需求规格说明书\n项目计划\n测试报告\n用户手册");

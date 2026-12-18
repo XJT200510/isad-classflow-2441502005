@@ -182,6 +182,8 @@ function sha256hex(s) { return crypto.createHash("sha256").update(s).digest("hex
     await page.fill("#cfLiveName", "教师");
     await page.fill("#cfTeacherCode", "test-teacher");
     await page.click('[data-cf-modal="liveEnter"]');
+    await page.waitForSelector("#cfStage", { timeout: 8000 });          // 教师登录后直接进入课堂大屏
+    await page.click('[data-stage="desk"]');                             // 大屏顶栏「教师工作台」
     await page.waitForSelector("#cfLiveQuestionList .cf-q-row", { timeout: 8000 });
 
     // ---------- TC-F-003 / TC-F-004：统计面板 ----------
