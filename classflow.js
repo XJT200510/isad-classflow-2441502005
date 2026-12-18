@@ -26,7 +26,7 @@
     rosterView: {filter:"全部", keyword:""},
     xlsxPromise: null,
     githubToken: "",
-    live: {dmStop:null, qStop:null, lastDm:0, lastQ:0, currentQ:0, dmList:[], fail:0, degraded:false, visBound:false, retry:null},
+    live: {dmStop:null, qStop:null, lastDm:0, lastQ:0, currentQ:0, dmList:[], myAnswers:{}, fail:0, degraded:false, visBound:false, retry:null},
     dmFilter: "全部",
     stage: null
   };
@@ -981,6 +981,7 @@
       if(!cloud().checkTeacherCode(byId("cfTeacherCode").value)){ toast("教师口令不正确", "warn"); return; }
     }
     cloud().setIdentity(role, room, name);
+    state.live.myAnswers = {};
     startLiveSync();
     toast("已进入课堂：" + (room || cloud().config.defaultRoom));
     if(role === "teacher") openDanmakuStage();
@@ -999,6 +1000,7 @@
     if(!id || !hasCloud()) return;
     state.live.lastDm = 0;
     state.live.lastQ = 0;
+    state.live.currentQ = 0;
     state.live.fail = 0;
     state.live.degraded = false;
 
@@ -1556,6 +1558,7 @@
       '<h4 class="cf-h4">当前题目</h4><div id="cfLiveQuestion" class="cf-q-card"><div class="cf-empty">等待教师发布题目…</div></div>' +
       '<p class="cf-sub">无需刷新页面；同一昵称同一题只能提交一次。</p>';
     openModal("课堂互动 · 学生端", body, '<button type="button" class="cf-btn ghost" data-cf-modal="close">关闭</button>');
+    hydrateStudentQuestion();
     var f = byId("cfLiveDmText");
     f.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); sendLive(); } });
     f.addEventListener("input", updateDmLen);
@@ -1591,15 +1594,31 @@
       f.focus();
     }).catch(function(err){ toast(err.message, "warn"); });
   }
+  /* 学生面板打开时主动取最新一题渲染：重开面板 / 退出后重新登录 / 切换身份后都能看到题
+     （轮询 fetchQuestions(lastQ) 只拉增量，已有题不会重推） */
+  function hydrateStudentQuestion(){
+    var id = liveIdentity();
+    if(!cloud() || !id || id.role !== "student") return;
+    cloud().fetchQuestions(0).then(function(rows){
+      if(!rows || !rows.length) return;
+      var cur = liveIdentity();
+      if(!cur || cur.role !== "student") return;
+      showIncomingQuestion(rows[rows.length - 1]);
+    }).catch(function(){});
+  }
   function showIncomingQuestion(q){
     var box = byId("cfLiveQuestion");
     if(!box) return;
-    if(state.live.currentQ === q.id) return;
+    /* 以 DOM 上已渲染的题号去重（不再只看 state.live.currentQ：
+       重开面板 / 重新登录后 DOM 是新的，必须重绘） */
+    if(box.getAttribute("data-qid") === String(q.id) && box.querySelector(".cf-q-opt")) return;
     state.live.currentQ = q.id;
+    box.setAttribute("data-qid", String(q.id));
     var opts = parseOptions(q.options);
+    var mine = (state.live.myAnswers || {})[q.id];
     box.innerHTML = '<div class="cf-q-stem">#' + q.id + " " + esc(q.stem) + "</div>" +
       opts.map(function(o, i){
-        return '<button type="button" class="cf-q-opt" data-answer="' + q.id + ":" + i + '">' +
+        return '<button type="button" class="cf-q-opt' + (mine === i ? " picked" : "") + '" data-answer="' + q.id + ":" + i + '">' +
           '<span class="cf-q-letter">' + "ABCD"[i] + '</span><span class="cf-q-text">' + esc(o) + "</span></button>";
       }).join("");
     var mb = state.modal && state.modal.querySelector(".cf-modal-body");
@@ -1609,6 +1628,7 @@
       if(!b) return;
       var parts = b.getAttribute("data-answer").split(":");
       cloud().submitAnswer(parts[0], parts[1]).then(function(){
+        state.live.myAnswers[parts[0]] = parseInt(parts[1], 10);
         toast("已提交答案 " + "ABCD"[parseInt(parts[1], 10)]);
         Array.prototype.forEach.call(box.querySelectorAll(".cf-q-opt"), function(x){ x.classList.remove("picked"); });
         b.classList.add("picked");

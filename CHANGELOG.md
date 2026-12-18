@@ -17,6 +17,15 @@
 
 > 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
 
+## [1.6.1] - 2026-12-18
+
+### 修复（学生重开面板 / 退出后重新登录看不到题目，无法作答）
+- `classflow.js` `showIncomingQuestion()`：去重由 `state.live.currentQ` 改为按 DOM 上已渲染的题号（`#cfLiveQuestion[data-qid]`）判断——重开面板 / 重新登录后 DOM 是新的，会重新渲染
+- 新增 `hydrateStudentQuestion()`：`openStudentPanel()` 打开时主动 `fetchQuestions(0)` 取最新一题渲染（轮询只拉 `id > lastQ` 的增量，已有题不会重推）
+- `startLiveSync()` 重置 `state.live.currentQ`；`enterLive()` 清空本人已答表 `state.live.myAnswers`；渲染时已答题保留 `picked` 标记
+- 验证：学生关面板后教师发 #2 → 重开面板显示 #2 且可提交「已提交答案 B」；退出课堂再登录同样显示 #2；首次登录 #1 正常；回归单测 53、E2E 21 PASS / 1 SKIP、双窗口彩排通过
+- 文档：`06-测试报告.md` 新增 BUG-006（严重，含复现/修复/状态）
+
 ## [1.6.0] - 2026-12-18
 
 ### 重构（登录课堂独立 + 互动直达课堂大屏 + 大屏内直接发题）
