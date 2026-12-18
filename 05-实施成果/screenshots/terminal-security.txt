@@ -47,3 +47,19 @@ page.on('dialog') 触发 type=beforeunload
 
 ---- TC-E-002：降级提示（E2E 记录）----
 toast: 云端同步已连续失败 3 次，已切换为本地弹幕兜底（仍会自动重试）
+
+---- 上线检查 #1 权限复核：学生身份调用教师接口 ----
+$ node tests/e2e-rolecheck.js
+{
+  "fetchAnswers": "REJECTED: 仅教师可查看作答统计",
+  "fetchQuestionAnswer": "REJECTED: 仅教师可查看标准答案"
+}
+说明：系统无「管理员」角色，仅学生 / 教师两类；仓库管理权限由 GitHub 仓库所有者承担。
+
+---- 上线检查 #4 回滚演练 ----
+$ git revert --no-commit f9360fe && node --check classflow.js && git revert --abort
+回滚后语法检查 OK；演练耗时 713 ms；已恢复至 f9360fe，工作区无残留改动
+
+---- 依赖冻结 ----
+vendor/xlsx.full.min.js  version 0.18.5  sha256:06b0589566e576e4…
+vendor/workbuddy-cloud-sdk.global.js  不入库（.gitignore），需按 vendor/README.md 从基线复制
