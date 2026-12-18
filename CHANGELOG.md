@@ -2,6 +2,25 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格；版本号自基线起递增。
 
+## [1.3.0] - 2026-12-18
+
+### 安全（修正 1 / P0-4：假名化）
+- `hashId()` 由无盐 SHA-256 截断改为 **HMAC-SHA-256**，密钥 256 bit 随机、只存教师本机 `localStorage`（`cf_pseudonym_key_<room>`），不入归档/仓库
+- 删除 FNV-1a 静默降级：无 `crypto.subtle` 时**拒绝归档**
+- `summary.json` 增加 `pseudonym: { alg, keyId, truncatedBits, domain }`；`context.attempt = 1` 为二次作答预留；事件补 `actor.id` 与 xAPI 标准 verb URI
+- 文档全文用词「脱敏」→「假名化」，并声明「假名化不是匿名化」
+
+### 新增（修正 2：学情线索）
+- 新增 `wilson95()` / `evaluateClues()` / `loadClues()` / `renderClueHtml()` / `clearClue()`
+- 规则：累计作答 n ≥ 3 题、Wilson 95% 区间上界 < 60% 才列入「待核对」；三档中性措辞；仅教师可见；可「已核对，无碍」推翻
+
+### 新增（修正 3：归档完整性）
+- `exportSession()` 增加链式哈希（`prevChainHash` → `chainHash`）、12 位 `archiveId` 外部锚点、`files` 哈希清单
+
+### 测试
+- 新增 `tests/privacy.test.js`：18 条断言全部通过（HMAC 与 Node crypto 一致 / 不等于无盐哈希 / Wilson 数值 / 8 组线索分档）
+- 回归：`roster.test.js` 16 / 16、`teacher-code.test.js` 11 / 11
+
 ## [Unreleased]
 
 ## [1.2.0] - 2026-12-18

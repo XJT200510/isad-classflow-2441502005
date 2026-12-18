@@ -1033,26 +1033,57 @@
       }
       if(t.matches && t.matches("[data-stats]")) showStats(t.getAttribute("data-stats"));
       if(t.matches && t.matches("[data-csv]")) exportStatsCsv();
+      if(t.matches && t.matches("[data-clue-clear]")) clearClue(t.getAttribute("data-clue-clear"));
     });
   }
   /* ---------------- 课堂数据归档（A5） ---------------- */
-  function hashId(text){
-    return new Promise(function(resolve){
-      function fnv(){
-        var h = 2166136261, str = String(text || "");
-        for(var i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = (h * 16777619) >>> 0; }
-        resolve("stu-" + ("00000000" + h.toString(16)).slice(-8));
-      }
-      try {
-        if(window.crypto && window.crypto.subtle && window.TextEncoder){
-          window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text || "")))
-            .then(function(buf){
-              var hex = Array.prototype.map.call(new Uint8Array(buf), function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
-              resolve("stu-" + hex.slice(0, 10));
-            }).catch(fnv);
-        } else fnv();
-      } catch(e){ fnv(); }
-    });
+  /* 伪名化（修正 1 / P0-4）：HMAC-SHA-256，密钥 256 bit 随机生成，只存教师本机 localStorage。
+     无盐 SHA-256 可被穷举（学号空间 2^33 < 截断输出 40 bit），不构成假名化；
+     无 crypto.subtle 时拒绝归档，不做弱哈希降级。 */
+  var PSEUDO_TRUNC_BITS = 40;
+
+  function bytesFromB64(b64){
+    var bin = atob(b64), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function b64FromBytes(bytes){
+    var s = "";
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s);
+  }
+  function hexFromBuf(buf){
+    return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
+  }
+  function cryptoReady(){
+    return !!(window.crypto && window.crypto.subtle && window.crypto.getRandomValues && window.TextEncoder);
+  }
+  function pseudoKeyName(room){ return "cf_pseudonym_key_" + (room || "ISAD"); }
+  function getOrCreatePseudoKey(room){
+    if(!cryptoReady()) return null;
+    var name = pseudoKeyName(room), cached = null;
+    try { cached = localStorage.getItem(name); } catch(e){}
+    if(cached){
+      try { var b = bytesFromB64(cached); if(b && b.length === 32) return b; } catch(e){}
+    }
+    var raw = new Uint8Array(32);
+    window.crypto.getRandomValues(raw);
+    try { localStorage.setItem(name, b64FromBytes(raw)); } catch(e){}
+    return raw;
+  }
+  function sha256HexHex(text){
+    return window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text || ""))).then(hexFromBuf);
+  }
+  function keyFingerprint(keyBytes){
+    return window.crypto.subtle.digest("SHA-256", keyBytes).then(function(buf){ return hexFromBuf(buf).slice(0, 8); });
+  }
+  function hmacHex(keyBytes, text){
+    return window.crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+      .then(function(k){ return window.crypto.subtle.sign("HMAC", k, new TextEncoder().encode(String(text || ""))); })
+      .then(hexFromBuf);
+  }
+  function hashId(keyBytes, text){
+    return hmacHex(keyBytes, text).then(function(hex){ return "stu-" + hex.slice(0, PSEUDO_TRUNC_BITS / 4); });
   }
   function maskName(name){
     var s = String(name || "").trim();
@@ -1072,6 +1103,12 @@
     var room = id.room || (cloud() && cloud().config.defaultRoom) || "ISAD";
     var roster = (state.roster && state.roster.学生) ? state.roster.学生 : [];
     if(!roster.length){ toast("请先导入名单再归档", "warn"); return; }
+    if(!cryptoReady()){
+      toast("当前环境不支持 Web Crypto（需 https 或 localhost），已拒绝归档：不能用弱哈希产出所谓「假名化」文件", "warn");
+      return;
+    }
+    var key = getOrCreatePseudoKey(room);
+    if(!key){ toast("无法生成伪名化密钥，归档已取消", "warn"); return; }
     toast("正在归档，请稍候…");
 
     var pDan = cloud().fetchDanmaku(0, 100).catch(function(){ return []; });
@@ -1083,11 +1120,17 @@
         return cloud().fetchAnswers(q.id).catch(function(){ return []; }).then(function(rs){ return { q: q, answers: rs || [] }; });
       })).then(function(pairs){ return { danmaku: danmaku, pairs: pairs }; });
     }).then(function(data){
+      var nameToId = {};
       return Promise.all(roster.map(function(st){
-        return hashId(st.学号 || st.姓名).then(function(h){
+        return hashId(key, st.学号 || st.姓名).then(function(h){
+          if(st.姓名) nameToId[String(st.姓名).trim()] = h;
           return { id: h, name: maskName(st.姓名), major: st.专业 || "未填写", status: st.状态 || "正常", remark: st.备注 || "" };
         });
       })).then(function(students){
+        var actorOf = function(nick){
+          var key0 = String(nick || "").trim();
+          return { id: nameToId[key0] || null, name: maskName(nick) };
+        };
         var today = new Date().toISOString().slice(0, 10);
         var files = {};
         files["roster.json"] = JSON.stringify({ room: room, date: today, students: students }, null, 2);
@@ -1101,34 +1144,168 @@
         }), null, 2);
         var letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         files["danmaku.jsonl"] = (data.danmaku || []).map(function(d){
-          return JSON.stringify({ id: "evt-" + d.id, actor: { name: maskName(d.nickname) }, verb: { id: "asked" }, object: { type: "danmaku" }, result: { text: d.content }, timestamp: d.created_at || "" });
+          return JSON.stringify({ id: "evt-" + d.id, actor: actorOf(d.nickname),
+            verb: { id: "http://adlnet.gov/expapi/verbs/asked", display: { "zh-CN": "发言" } },
+            object: { type: "danmaku" }, result: { text: d.content },
+            context: { room: room }, timestamp: d.created_at || "" });
         }).join("\n");
         var aLines = [];
         (data.pairs || []).forEach(function(p){
           (p.answers || []).forEach(function(a){
-            aLines.push(JSON.stringify({ id: "evt-" + a.id, actor: { name: maskName(a.display_name) }, verb: { id: "answered" }, object: { id: "q-" + a.question_id, type: "question" }, result: { response: letters.charAt(a.choice), completion: true }, timestamp: a.created_at || "" }));
+            aLines.push(JSON.stringify({ id: "evt-" + a.id, actor: actorOf(a.display_name),
+              verb: { id: "http://adlnet.gov/expapi/verbs/answered", display: { "zh-CN": "作答" } },
+              object: { id: "q-" + a.question_id, type: "question" },
+              result: { response: letters.charAt(a.choice), completion: true },
+              context: { room: room, attempt: 1 }, timestamp: a.created_at || "" }));
           });
         });
         files["answers.jsonl"] = aLines.join("\n");
-        files["summary.json"] = JSON.stringify({ room: room, date: today, students: students.length, danmaku: (data.danmaku || []).length, questions: (data.pairs || []).length, answers: aLines.length, generatedAt: new Date().toISOString() }, null, 2);
 
-        Object.keys(files).forEach(function(k, i){
-          setTimeout(function(){ downloadText(k, files[k]); }, i * 250);
+        var names = Object.keys(files).sort();
+        return Promise.all(names.map(function(n){
+          return sha256HexHex(files[n]).then(function(h){
+            var bytes = new TextEncoder().encode(files[n]).length;
+            return { name: n, sha256: h, bytes: bytes };
+          });
+        })).then(function(fileHashes){
+          var prev = "";
+          try { prev = localStorage.getItem("cf_chain_" + room) || ""; } catch(e){}
+          var material = (prev || "") + "\n" + today + "\n" + fileHashes.map(function(f){ return f.name + ":" + f.sha256; }).join("\n");
+          return Promise.all([sha256HexHex(material), keyFingerprint(key)]).then(function(rr){
+            var chain = rr[0], keyId = rr[1];
+            var summary = {
+              room: room, date: today, students: students.length,
+              danmaku: (data.danmaku || []).length, questions: (data.pairs || []).length, answers: aLines.length,
+              attemptCount: 1, generatedAt: new Date().toISOString(),
+              pseudonym: { alg: "HMAC-SHA-256", truncatedBits: PSEUDO_TRUNC_BITS, keyId: keyId, domain: room,
+                note: "假名化不是匿名化：密钥仅存教师本机，不入归档、不入仓库" },
+              files: fileHashes,
+              prevChainHash: prev || null,
+              chainHash: chain,
+              archiveId: chain.slice(0, 12)
+            };
+            files["summary.json"] = JSON.stringify(summary, null, 2);
+
+            Object.keys(files).forEach(function(k, i){
+              setTimeout(function(){ downloadText(k, files[k]); }, i * 250);
+            });
+            try { localStorage.setItem("cf_chain_" + room, chain); } catch(e){}
+            state.archived = true;
+            state.lastArchive = { room: room, date: today, archiveId: summary.archiveId, chainHash: chain };
+            try { localStorage.setItem("cf_archived_" + room + "_" + today, "1"); } catch(e){}
+            toast("已归档 7 个文件（学号已伪名化）· 归档指纹 " + summary.archiveId + "，请发到课程群作为外部锚点");
+          });
         });
-        state.archived = true;
-        try { localStorage.setItem("cf_archived_" + room + "_" + today, "1"); } catch(e){}
-        toast("已归档 " + Object.keys(files).length + " 个文件（学号已脱敏）");
       });
     }).catch(function(err){ toast("归档失败：" + (err && err.message ? err.message : "未知错误"), "warn"); });
   }
 
+  /* ---------------- 学情线索（修正 2：门槛 + Wilson 区间 + 中性措辞） ---------------- */
+  var CLUE_MIN_ANSWERS = 3;   /* 累计作答不足 3 题不下判断 */
+  var CLUE_CI_UPPER = 0.60;   /* Wilson 95% 区间上界低于此值才列为「待核对」 */
+
+  function wilson95(k, n){
+    if(!n || n < 0 || k < 0) return [0, 0];
+    var z = 1.96, p = k / n, d = 1 + z * z / n;
+    var c = (p + z * z / (2 * n)) / d;
+    var h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+    return [Math.max(0, c - h), Math.min(1, c + h)];
+  }
+  function evaluateClues(students){
+    return (students || []).map(function(s){
+      var ci = wilson95(s.k, s.n);
+      var tier = (s.n < CLUE_MIN_ANSWERS) ? "insufficient" : (ci[1] < CLUE_CI_UPPER ? "check" : "ok");
+      return { name: s.name, n: s.n, k: s.k, ci: ci, tier: tier, wrongs: s.wrongs || [] };
+    });
+  }
+  function clueClearedKey(room){ return "cf_clue_cleared_" + (room || "ISAD"); }
+  function clueClearedList(room){
+    try { return JSON.parse(localStorage.getItem(clueClearedKey(room)) || "[]") || []; } catch(e){ return []; }
+  }
+  function renderClueHtml(){
+    var c = state.clues;
+    if(!c) return "";
+    if(!c.list || !c.list.length) return "";
+    var cleared = clueClearedList(c.room);
+    var byTier = { check: [], insufficient: [], ok: [] };
+    c.list.forEach(function(x){ if(byTier[x.tier]) byTier[x.tier].push(x); });
+    var check = byTier.check.filter(function(x){ return cleared.indexOf(x.name) === -1; });
+    var html = '<div class="cf-clue" data-clue-box><h4 class="cf-h4">学情线索</h4>' +
+      '<p class="cf-sub">仅教师可见 · 需结合课堂观察核对 · 不构成对学生的评价、评分或处分</p>';
+    if(!check.length){
+      html += '<p class="cf-sub">' + (byTier.check.length
+        ? "待核对项均已由教师确认无碍。"
+        : "暂无满足条件的线索（每人累计作答 ≥ " + CLUE_MIN_ANSWERS + " 题才判断）。") + '</p>';
+    } else {
+      html += '<div class="cf-clue-list">' + check.map(function(x){
+        var detail = x.wrongs.slice(0, 4).map(function(w){
+          return "第 " + w.qid + " 题选 " + w.chose + "（正确 " + w.answer + "）";
+        }).join("；");
+        return '<div class="cf-clue-row"><span class="cf-clue-name">' + esc(x.name) + '</span>' +
+          '<span class="cf-clue-text">累计 ' + x.n + ' 题对 ' + x.k + '（' + Math.round(x.k * 100 / x.n) + '%，95% 区间 ' +
+          Math.round(x.ci[0] * 100) + '–' + Math.round(x.ci[1] * 100) + '%）' + (detail ? '：' + esc(detail) : '') + '</span>' +
+          '<button type="button" class="cf-btn ghost" data-clue-clear="' + esc(x.name) + '">已核对，无碍</button></div>';
+      }).join("") + '</div>';
+    }
+    html += '<p class="cf-sub">数据不足（累计作答 < ' + CLUE_MIN_ANSWERS + ' 题）：' + byTier.insufficient.length +
+      ' 人 · 暂未见异常：' + byTier.ok.length + ' 人</p></div>';
+    return html;
+  }
+  function clearClue(name){
+    var c = state.clues;
+    var room = (c && c.room) || ((liveIdentity() && liveIdentity().room) || "ISAD");
+    var list = clueClearedList(room);
+    if(list.indexOf(name) === -1) list.push(name);
+    try { localStorage.setItem(clueClearedKey(room), JSON.stringify(list)); } catch(e){}
+    var m = state.modal;
+    if(m){
+      var box = m.querySelector("[data-clue-box]");
+      if(box) box.outerHTML = renderClueHtml();
+    }
+    toast("已标记「" + name + "」为已核对，本机后续不再提示");
+  }
+  function loadClues(room){
+    return cloud().fetchQuestions(0).then(function(qs){
+      var list = (qs || []).slice(0, 30);
+      return Promise.all(list.map(function(q){
+        return Promise.all([
+          cloud().fetchAnswers(q.id).catch(function(){ return []; }),
+          cloud().fetchQuestionAnswer(q.id).catch(function(){ return null; })
+        ]).then(function(r){
+          return { q: q, answers: r[0] || [], ansIdx: r[1] ? parseInt(r[1].answer_index, 10) : -1 };
+        });
+      }));
+    }).then(function(pairs){
+      var map = {};
+      var letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      pairs.forEach(function(p){
+        if(p.ansIdx < 0) return;
+        p.answers.forEach(function(a){
+          var name = a.display_name || "匿名";
+          if(!map[name]) map[name] = { name: name, n: 0, k: 0, wrongs: [] };
+          map[name].n++;
+          var chose = parseInt(a.choice, 10);
+          if(chose === p.ansIdx) map[name].k++;
+          else map[name].wrongs.push({ qid: p.q.id, chose: letters.charAt(chose) || "?", answer: letters.charAt(p.ansIdx) });
+        });
+      });
+      var students = Object.keys(map).map(function(k){ return map[k]; });
+      return { room: room, list: evaluateClues(students) };
+    });
+  }
+
   function showStats(qid){
+    var id0 = liveIdentity();
+    var room = (id0 && id0.room) || (cloud().config && cloud().config.defaultRoom) || "ISAD";
+    var pClue = loadClues(room).catch(function(){ return { room: room, list: [] }; });
     Promise.all([
       cloud().fetchAnswers(qid),
-      cloud().fetchQuestionAnswer(qid).catch(function(){ return null; })
+      cloud().fetchQuestionAnswer(qid).catch(function(){ return null; }),
+      pClue
     ]).then(function(res){
       var rows = res[0] || [];
       var q = res[1];
+      state.clues = res[2];
       var letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
       var opts = (q && q.options) ? parseOptions(q.options) : ["A", "B", "C", "D"];
       if(!opts.length) opts = ["A", "B", "C", "D"];
@@ -1148,7 +1325,7 @@
       var foot = '<button type="button" class="cf-btn" data-cf-modal="statsCsv">导出 CSV</button>' +
         '<button type="button" class="cf-btn ghost" data-cf-modal="liveBack">返回教师端</button>';
       if(!total){
-        openModal("答题统计", '<p class="cf-sub">题目 #' + esc(qid) + '</p><div class="cf-empty">暂无作答：学生端尚未提交任何答案</div>', foot);
+        openModal("答题统计", '<p class="cf-sub">题目 #' + esc(qid) + '</p><div class="cf-empty">暂无作答：学生端尚未提交任何答案</div>' + renderClueHtml(), foot);
         return;
       }
       var body = '<p class="cf-sub">题目 #' + esc(qid) + " · 共 " + total + " 份作答" +
@@ -1162,7 +1339,7 @@
         '<div class="cf-live-list">' + rows.slice(-20).map(function(r){
           return '<div class="cf-dm-row"><span class="cf-dm-nick">' + esc(r.display_name) + "</span><span class=\"cf-dm-text\">" +
             (letters.charAt(r.choice) || "?") + "</span></div>";
-        }).join("") + "</div>";
+        }).join("") + "</div>" + renderClueHtml();
       openModal("答题统计", body, foot);
     }).catch(function(err){ toast(err.message, "warn"); });
   }
@@ -1332,6 +1509,10 @@
     guessMapping: guessMapping,
     validateRoster: validateRoster,
     rosterJson: rosterJson,
+    wilson95: wilson95,
+    evaluateClues: evaluateClues,
+    hmacHex: function(keyBytes, text){ return hmacHex(keyBytes, text); },
+    hashId: function(keyBytes, text){ return hashId(keyBytes, text); },
     getRoster: function(){ return state.roster; }
   };
 })();
