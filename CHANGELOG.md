@@ -12,7 +12,7 @@
 | `node tests/teacher-code.test.js` | 1.1.0 → 1.3.2 | 11 通过 / 0 失败 |
 | `tests/e2e-run.js`（Playwright + Edge） | 1.3.1 → 1.3.2 | 21 PASS / 0 FAIL / 1 SKIP（23 条用例） |
 | `tests/e2e-rehearsal.js` | 1.3.1 → 1.3.2 | 双窗口彩排通过（新题 1 份、57%、线索李娜、归档指纹） |
-| `sample/archive1.zip` → `zipfile.testzip()` | 1.3.2 | 6 条目，CRC 校验通过 |
+| `05-实施成果/sample/archive1.zip` → `zipfile.testzip()` | 1.3.2 | 6 条目，CRC 校验通过 |
 | `python demo_launcher.py --selftest` | 1.3.2 | 语法 + 45 条单测全部通过 |
 
 > 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
