@@ -8,14 +8,23 @@
 |---|---|---|
 | `node --check classflow.js` / `classflow-cloud.js` / `app.js` | 1.1.0 → 1.3.2 | 全部 OK（见 `05-实施成果/screenshots/terminal-security.txt`） |
 | `node tests/privacy.test.js` | 1.2.0 → 1.3.2 | 18 通过 / 0 失败（HMAC≠无盐哈希、Wilson 区间、线索分档） |
-| `node tests/roster.test.js` | 1.2.0 → 1.3.2 | 16 通过 / 0 失败 |
+| `node tests/roster.test.js` | 1.2.0 → 1.3.4 | 24 通过 / 0 失败（1.3.4 起新增 8 条班级断言；之前为 16） |
 | `node tests/teacher-code.test.js` | 1.1.0 → 1.3.2 | 11 通过 / 0 失败 |
 | `tests/e2e-run.js`（Playwright + Edge） | 1.3.1 → 1.3.2 | 21 PASS / 0 FAIL / 1 SKIP（23 条用例） |
 | `tests/e2e-rehearsal.js` | 1.3.1 → 1.3.2 | 双窗口彩排通过（新题 1 份、57%、线索李娜、归档指纹） |
 | `05-实施成果/sample/archive1.zip` → `zipfile.testzip()` | 1.3.2 | 6 条目，CRC 校验通过 |
-| `python demo_launcher.py --selftest` | 1.3.2 | 语法 + 45 条单测全部通过 |
+| `python demo_launcher.py --selftest` | 1.3.2 → 1.3.4 | 语法 + 53 条单测全部通过 |
 
 > 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
+
+## [1.3.4] - 2026-12-18
+
+### 新增（名单「班级」字段）
+- **`classflow.js`**：名单结构正式增加「班级」字段——`normalizeData` / `parseRosterText`（JSON 键与表头识别）/ `guessMapping`（`班级|班别|class` 自动映射；无表头 5 列按 序号/学号/姓名/专业/班级 推断）/ `validateRoster`（映射了班级列且为空时提示「班级未填写」并回填「未填写」；未映射不校验）/ `renderPreview`（列映射下拉与灰字「未填写」）/ `confirmImport`（写入 `班级`）/ `rosterJson`（`选课名单.json` 增 `班级`）/ `loadFromRepo` / `rowsHtml`（名单表新增「班级」列，空值显示「—」，支持按班级搜索）/ `openRoster` 表头 7 列 / `exportSession`（归档 `roster.json` student 增 `class`）
+- **兼容**：旧名单数据无 `班级` 字段时显示「—」、导出为空字符串；无班级列的 CSV 不产生异常提示
+- **测试数据**：`tests/fixtures/roster-sample.csv` 与 `roster-500.csv` 增加「班级」列；`expectations.json` 补 `columns` 与班级期望值
+- **测试**：`tests/roster.test.js` 新增 8 条班级断言（映射到第 4 列、取值、空班级标出并回填、无班级列不误报），共 **24 通过 / 0 失败**；E2E 21 PASS / 0 FAIL / 1 SKIP；彩排通过
+- **文档同步**：D2 US-03 / FR-03、D4 §3.1 班级缺项与威胁模型重识别、D6 TC-F-006 / R3、05 差异表、SUBMISSION、DEMO-CHECKLIST
 
 ## [1.3.3] - 2026-12-18
 

@@ -123,6 +123,7 @@
         学号: pick(o, ["学号", "studentId", "student_id", "sid", "id", "ID"]),
         姓名: pick(o, ["姓名", "name", "Name"]),
         专业: pick(o, ["专业", "major", "Major", "院系"]),
+        班级: pick(o, ["班级", "class", "className", "班别", "Class"]),
         状态: pick(o, ["状态", "status", "statusText"]),
         备注: pick(o, ["备注", "note", "remark"])
       };
@@ -137,7 +138,7 @@
       catch(e){ throw new Error("JSON 解析失败：" + e.message); }
       var arr = normalizeData(data);
       if(!arr.length) throw new Error("JSON 中没有读到学生记录");
-      var keys = ["序号", "学号", "姓名", "专业", "状态", "备注"];
+      var keys = ["序号", "学号", "姓名", "专业", "班级", "状态", "备注"];
       return {
         header: keys,
         rows: arr.map(function(s){ return keys.map(function(k){ return s[k] || ""; }); }),
@@ -153,7 +154,7 @@
     if(width > 12) width = 12;
     matrix.forEach(function(r){ while(r.length < width) r.push(""); });
     var hasHeader = matrix[0].some(function(c){
-      return /学号|姓名|专业|序号|student|name|major|^id$|^no\.?$/i.test(trim(c));
+      return /学号|姓名|专业|班级|序号|student|name|major|class|^id$|^no\.?$/i.test(trim(c));
     });
     var header = hasHeader ? matrix[0].slice(0, width) : [];
     if(!hasHeader){ for(var i = 0; i < width; i++) header.push("第" + (i + 1) + "列"); }
@@ -166,17 +167,19 @@
       学号: /学号|student\s*id|^id$|^sno$|^no\./i,
       姓名: /姓名|名字|^name$/i,
       专业: /专业|major|院系/i,
+      班级: /班级|班别|^class(male)?$/i,
       状态: /状态|考勤|status/i,
       备注: /备注|说明|note|remark/i,
       序号: /序号|^no\.?$|编号|index|序/i
     };
-    ["学号", "姓名", "专业", "状态", "备注", "序号"].forEach(function(k){
+    ["学号", "姓名", "专业", "班级", "状态", "备注", "序号"].forEach(function(k){
       for(var i = 0; i < parsed.header.length; i++){
         if(g[k] === undefined && patterns[k].test(trim(parsed.header[i]))) g[k] = i;
       }
     });
     if(!parsed.hasHeader){
-      if(parsed.header.length >= 4){ g.序号 = 0; g.学号 = 1; g.姓名 = 2; g.专业 = 3; }
+      if(parsed.header.length >= 5){ g.序号 = 0; g.学号 = 1; g.姓名 = 2; g.专业 = 3; g.班级 = 4; }
+      else if(parsed.header.length === 4){ g.序号 = 0; g.学号 = 1; g.姓名 = 2; g.专业 = 3; }
       else if(parsed.header.length === 3){ g.学号 = 0; g.姓名 = 1; g.专业 = 2; }
       else if(parsed.header.length === 2){ g.学号 = 0; g.姓名 = 1; }
     }
@@ -211,6 +214,7 @@
           学号: String(s.学号 || ""),
           姓名: String(s.姓名 || ""),
           专业: String(s.专业 || ""),
+          班级: String(s.班级 || ""),
           状态: STATUS.indexOf(s.状态) > -1 ? s.状态 : "正常",
           备注: String(s.备注 || "")
         };
@@ -339,6 +343,7 @@
             学号: trim(s.学号),
             姓名: trim(s.姓名),
             专业: trim(s.专业),
+            班级: trim(s.班级),
             状态: STATUS.indexOf(s.状态) > -1 ? s.状态 : "正常",
             备注: trim(s.备注)
           };
@@ -614,7 +619,7 @@
   function openImport(){
     var body =
       '<p class="cf-sub">支持 Excel 复制粘贴（制表符分隔）、<b>.xls / .xlsx</b> 工作簿、CSV / TSV / TXT / JSON 文件；首行可以是表头。导入后生成 <code>选课名单.json</code>。</p>' +
-      '<label class="cf-field"><span>粘贴名单</span><textarea id="cfInput" rows="8" spellcheck="false" placeholder="序号,学号,姓名,专业&#10;1,2503408001,张三,信息资源管理&#10;2,2503408002,李四,图书馆学"></textarea></label>' +
+      '<label class="cf-field"><span>粘贴名单</span><textarea id="cfInput" rows="8" spellcheck="false" placeholder="序号,学号,姓名,专业,班级&#10;1,2503408001,张三,信息资源管理,信息2401&#10;2,2503408002,李四,图书馆学,档案2401"></textarea></label>' +
       '<label class="cf-field"><span>或选择文件（.xls / .xlsx / .csv / .tsv / .txt / .json）</span><input type="file" id="cfFile" accept=".xls,.xlsx,.csv,.tsv,.txt,.json,text/csv,application/json,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>' +
       '<p class="cf-sub" id="cfRepoState"></p>' +
       '<div id="cfPreview" class="cf-preview" hidden></div>';
@@ -668,6 +673,7 @@
       var sid = mapping.学号 !== undefined ? trim(row[mapping.学号]) : "";
       var name = mapping.姓名 !== undefined ? trim(row[mapping.姓名]) : "";
       var major = mapping.专业 !== undefined ? trim(row[mapping.专业]) : "";
+      var cls = mapping.班级 !== undefined ? trim(row[mapping.班级]) : "";
       var msgs = [];
       if(!sid && !name){ out.push({ blank: true, msgs: [] }); return; }
       var badFmt = !!sid && !/^\d{8,12}$/.test(sid);
@@ -675,7 +681,9 @@
       else if(sid && seen[sid] !== undefined) msgs.push("与第 " + seen[sid] + " 行重复");
       if(sid && seen[sid] === undefined) seen[sid] = idx + 1;
       if(!major) msgs.push("专业未填写");
-      out.push({ sid: sid, name: name, major: major || "未填写", badFmt: badFmt, msgs: msgs });
+      if(mapping.班级 !== undefined && !cls) msgs.push("班级未填写");
+      out.push({ sid: sid, name: name, major: major || "未填写",
+        cls: cls || (mapping.班级 !== undefined ? "未填写" : ""), badFmt: badFmt, msgs: msgs });
     });
     return out;
   }
@@ -683,7 +691,7 @@
     var box = byId("cfPreview");
     if(!box) return;
     var guess = guessMapping(parsed);
-    var keys = ["序号", "学号", "姓名", "专业", "状态", "备注"];
+    var keys = ["序号", "学号", "姓名", "专业", "班级", "状态", "备注"];
     var selects = parsed.header.map(function(h, i){
       return '<select data-col="' + i + '" aria-label="第' + (i + 1) + '列映射">' +
         '<option value="">不使用</option>' +
@@ -702,7 +710,7 @@
       if(msgs.length) abnormal++;
       return "<tr" + style + tip + ">" + row.map(function(cell, ci){
         var val = esc(cell);
-        if(guess.专业 === ci && !String(cell || "").trim()) val = '<span style="color:#9aa5b1">未填写</span>';
+        if((guess.专业 === ci || guess.班级 === ci) && !String(cell || "").trim()) val = '<span style="color:#9aa5b1">未填写</span>';
         return "<td>" + val + "</td>";
       }).join("") + "</tr>";
     }).join("");
@@ -742,6 +750,7 @@
       if(sid && seen[sid]){ skipped++; skipDup++; return; }
       var rawStatus = mapping.状态 !== undefined ? trim(row[mapping.状态]) : "";
       var major = mapping.专业 !== undefined ? trim(row[mapping.专业]) : "";
+      var cls = mapping.班级 !== undefined ? trim(row[mapping.班级]) : "";
       var remark = mapping.备注 !== undefined ? trim(row[mapping.备注]) : "";
       var no = mapping.序号 !== undefined ? trim(row[mapping.序号]) : "";
       list.push({
@@ -749,6 +758,7 @@
         学号: sid || ("—" + (list.length + 1)),
         姓名: name || "（未填）",
         专业: major || "未填写",
+        班级: cls || (mapping.班级 !== undefined ? "未填写" : ""),
         状态: STATUS.indexOf(rawStatus) > -1 ? rawStatus : "正常",
         备注: remark
       });
@@ -770,7 +780,7 @@
     m.querySelector(".cf-modal-body").innerHTML =
       '<div class="cf-ok"><b>✓ 已导入 ' + added + " 条记录</b>" +
       (skip && skip.skipped ? '<p class="cf-sub" style="color:#b45309">跳过 ' + skip.skipped + " 行：重复 " + skip.dup + " · 学号格式 " + skip.fmt + " · 空行 " + skip.empty + "</p>" : "") +
-      "<p>已生成 <code>选课名单.json</code>，包含序号、学号、姓名、专业（另含状态、备注），并自动下载了一份。</p>" +
+      "<p>已生成 <code>选课名单.json</code>，包含序号、学号、姓名、专业、班级（另含状态、备注），并自动下载了一份。</p>" +
       '<p class="cf-sub">点击下方「上传到线上仓库」，用有写权限的 GitHub 令牌即可把 <code>选课名单.json</code> 直接提交到线上仓库；也可写入本地目录或下载后手动提交。</p></div>' +
       '<pre class="cf-json-preview">' + esc(json.slice(0, 1200)) + (json.length > 1200 ? "\n…" : "") + "</pre>";
     m.querySelector(".cf-modal-foot").innerHTML =
@@ -801,11 +811,11 @@
     var rows = [];
     state.roster.学生.forEach(function(s, i){
       if(filter !== "全部" && (STATUS.indexOf(s.状态) > -1 ? s.状态 : "正常") !== filter) return;
-      var hay = [s.序号, s.学号, s.姓名, s.专业, s.备注].join(" ").toLowerCase();
+      var hay = [s.序号, s.学号, s.姓名, s.专业, s.班级, s.备注].join(" ").toLowerCase();
       if(kw && hay.indexOf(kw) < 0) return;
       rows.push({i:i, s:s});
     });
-    if(!rows.length) return '<tr><td colspan="6" class="cf-empty">没有符合条件的学生</td></tr>';
+    if(!rows.length) return '<tr><td colspan="7" class="cf-empty">没有符合条件的学生</td></tr>';
     return rows.map(function(r){
       var s = r.s, st = STATUS.indexOf(s.状态) > -1 ? s.状态 : "正常";
       return "<tr>" +
@@ -813,6 +823,7 @@
         "<td>" + esc(s.学号) + "</td>" +
         "<td><b>" + esc(s.姓名) + "</b></td>" +
         "<td>" + esc(s.专业) + "</td>" +
+        "<td>" + esc(s.班级 || "—") + "</td>" +
         '<td><select class="cf-status cf-s-' + STATUS_CODE[st] + '" data-status="' + r.i + '" aria-label="' + esc(s.姓名) + '的考勤状态">' +
           STATUS.map(function(k){ return '<option value="' + k + '"' + (k === st ? " selected" : "") + ">" + k + "</option>"; }).join("") +
         "</select></td>" +
@@ -837,12 +848,12 @@
     state.rosterView = {filter:"全部", keyword:""};
     var body =
       '<div id="cfStats">' + statsHtml() + "</div>" +
-      '<div class="cf-toolbar"><input id="cfSearch" class="cf-search" type="search" placeholder="搜索学号 / 姓名 / 专业" aria-label="搜索名单">' +
+      '<div class="cf-toolbar"><input id="cfSearch" class="cf-search" type="search" placeholder="搜索学号 / 姓名 / 专业 / 班级" aria-label="搜索名单">' +
       '<div class="cf-chips">' + ["全部"].concat(STATUS).map(function(k){
         return '<button type="button" class="cf-chip' + (k === "全部" ? " on" : "") + '" data-filter="' + k + '">' + k + "</button>";
       }).join("") + "</div></div>" +
       '<div class="cf-table-scroll"><table class="cf-table"><thead><tr>' +
-        "<th>序号</th><th>学号</th><th>姓名</th><th>专业</th><th>状态</th><th>备注</th>" +
+        "<th>序号</th><th>学号</th><th>姓名</th><th>专业</th><th>班级</th><th>状态</th><th>备注</th>" +
       "</tr></thead><tbody id=\"cfRosterRows\">" + rowsHtml() + "</tbody></table></div>" +
       '<p class="cf-sub" id="cfRepoState"></p>' +
       '<p class="cf-sub">状态与备注保存在本机浏览器；上传到线上仓库后全班可见。更新时间：' + esc(state.roster.更新时间 || "—") + "</p>";
@@ -1206,7 +1217,7 @@
       return Promise.all(roster.map(function(st){
         return hashId(key, st.学号 || st.姓名).then(function(h){
           if(st.姓名) nameToId[String(st.姓名).trim()] = h;
-          return { id: h, name: maskName(st.姓名), major: st.专业 || "未填写", status: st.状态 || "正常", remark: st.备注 || "" };
+          return { id: h, name: maskName(st.姓名), major: st.专业 || "未填写", "class": st.班级 || "", status: st.状态 || "正常", remark: st.备注 || "" };
         });
       })).then(function(students){
         var actorOf = function(nick){

@@ -11,7 +11,7 @@ $ node tests/privacy.test.js | tail -1
 结果：18 通过 / 0 失败
 
 $ node tests/roster.test.js | tail -1
-结果：16 通过 / 0 失败
+结果：24 通过 / 0 失败
 
 $ node tests/teacher-code.test.js | tail -1
 结果：11 通过 / 0 失败
@@ -63,3 +63,11 @@ $ git revert --no-commit f9360fe && node --check classflow.js && git revert --ab
 ---- 依赖冻结 ----
 vendor/xlsx.full.min.js  version 0.18.5  sha256:06b0589566e576e4…
 vendor/workbuddy-cloud-sdk.global.js  不入库（.gitignore），需按 vendor/README.md 从基线复制
+
+
+---- v1.3.4 名单「班级」字段（真实 xls 复测，虚构学号用例见 tests/fixtures）----
+$ tests/roster.test.js  ->  24 通过 / 0 失败（新增 8 条班级断言）
+真实选课名单 xls（75 人，列：序号/学号/姓名/专业/班级）导入：
+  预览「识别到 75 行」（异常 0 行）；列映射 = 序号/学号/姓名/专业/班级（五列全识别）
+  确认导入 75 条；班级分布：社25信息管理 44、社25档案学 28、社23信息管理 1、社24档案学 1、社24信息管理 1
+  选课名单.json 每条含「班级」字段；归档 roster.json 的 student 含 class 字段

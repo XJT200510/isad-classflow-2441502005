@@ -97,5 +97,29 @@ ok("8 位合法", echk[1].msgs.every((m) => m.indexOf("8–12") === -1));
 ok("12 位合法", echk[2].msgs.every((m) => m.indexOf("8–12") === -1));
 ok("13 位判非法", echk[3].msgs.some((m) => m.indexOf("8–12") > -1));
 
+console.log("[8] 班级字段");
+const clsText = [
+  "学号,姓名,专业,班级",
+  "2441502005,张三,信息管理,信息2401",
+  "2441502006,李四,信息管理,",
+  "2441502007,王五,档案学,档案2401"
+].join("\n");
+const clsParsed = CF.parseText(clsText);
+const clsMap = CF.guessMapping(clsParsed);
+ok("班级列映射到第 4 列", clsMap.班级 === 3);
+const clsChk = CF.validateRoster(clsParsed, clsMap);
+ok("第 1 行班级取值为 信息2401", clsChk[0].cls === "信息2401" && clsChk[0].msgs.length === 0);
+ok("第 2 行班级为空被标出", clsChk[1].msgs.some((m) => m.indexOf("班级未填写") > -1));
+ok("第 2 行班级缺省回填为未填写", clsChk[1].cls === "未填写");
+ok("第 3 行班级 档案2401 正常", clsChk[2].cls === "档案2401" && clsChk[2].msgs.length === 0);
+
+console.log("[9] 无班级列不误报");
+const noCls = CF.parseText("学号,姓名,专业\n2441502005,张三,信息管理");
+const noClsMap = CF.guessMapping(noCls);
+ok("无班级列时映射为空", noClsMap.班级 === undefined);
+const noClsChk = CF.validateRoster(noCls, noClsMap);
+ok("无班级列不报班级未填写", noClsChk[0].msgs.every((m) => m.indexOf("班级") === -1));
+ok("无班级列时 cls 为空字符串", noClsChk[0].cls === "");
+
 console.log("\n结果：" + pass + " 通过 / " + fail + " 失败");
 process.exit(fail === 0 ? 0 : 1);

@@ -25,7 +25,7 @@ python -m http.server 8000            # 或：python demo_launcher.py --mode moc
 - 安全演示（本地 mock，不碰线上，双窗口共享状态）：`http://localhost:8000/tests/harness.html`
 - 独立演示台（真实云端）：`http://localhost:8000/demo.html`
 - 数字教材入口：`http://localhost:8000/html教材/index.html`
-- 自检（语法 + 45 条单测）：`python demo_launcher.py --selftest`
+- 自检（语法 + 53 条单测）：`python demo_launcher.py --selftest`
 
 > **这些是本机地址（`localhost` / `127.0.0.1`），不是在互联网上公开的链接**：必须先在演示机上运行 `start-demo.bat`（或 `python -m http.server 8000`）后才能打开；在 GitHub 页面上直接点击打不开是正常的。
 

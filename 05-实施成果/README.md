@@ -28,12 +28,13 @@
 
 | 文件 | 函数 | 改动摘要 | 对应需求 |
 |---|---|---|---|
-| `classflow.js` | `validateRoster()`（新增） | 重复学号（与第 N 行重复）、学号 8–12 位格式、专业缺省 | FR-01 ~ FR-03 |
-| `classflow.js` | `renderPreview()` | 全量渲染（不再截断 8 行）、红/黄标色 + title 提示、异常行计数、专业缺失显示"未填写" | FR-01 ~ FR-05 |
-| `classflow.js` | `confirmImport()` | 跳过重复/非法/空行并分类计数，汇总展示"成功 N / 跳过 M（重复 x · 格式 y · 空行 z）" | FR-04 |
+| `classflow.js` | `validateRoster()`（新增） | 重复学号（与第 N 行重复）、学号 8–12 位格式、专业缺省、班级缺省（仅映射了班级列时校验） | FR-01 ~ FR-03 |
+| `classflow.js` | `renderPreview()` | 全量渲染（不再截断 8 行）、红/黄标色 + title 提示、异常行计数、专业 / 班级缺失显示"未填写"、列映射下拉新增「班级」 | FR-01 ~ FR-05 |
+| `classflow.js` | `confirmImport()` | 跳过重复/非法/空行并分类计数，汇总展示"成功 N / 跳过 M（重复 x · 格式 y · 空行 z）"；写入「班级」字段（未映射时留空） | FR-04 |
+| `classflow.js` | `guessMapping()` / `normalizeData()` / `rosterJson()` | 自动识别「班级」列（`班级|班别|class`）；`选课名单.json` 增加「班级」字段（位于专业之后）；名单表新增「班级」列、支持按班级搜索 | FR-03 |
 | `classflow.js` | `showStats()` | 选项数由题目 options 动态决定、正确率、完成率、空状态提示、"✓"标注正确项 | FR-06 ~ FR-09 |
 | `classflow.js` | `exportStatsCsv()`（新增） | 导出 q-<id>.csv（含 BOM，Excel 可直接打开） | FR-08 |
-| `classflow.js` | `exportSession()` / `hashId()` / `maskName()`（新增） | 归档 6 个文件并打包为 1 个 zip 一次下载（含 summary）；学号 **HMAC-SHA-256** 前 10 位（密钥仅本机，无降级）；姓名仅留姓氏；链式哈希 + `archiveId`；`context.attempt` 预留 | FR-10、FR-11、FR-13 |
+| `classflow.js` | `exportSession()` / `hashId()` / `maskName()`（新增） | 归档 6 个文件并打包为 1 个 zip 一次下载（含 summary）；`roster.json` 的 student 含 `major` / `class`；学号 **HMAC-SHA-256** 前 10 位（密钥仅本机，无降级）；姓名仅留姓氏；链式哈希 + `archiveId`；`context.attempt` 预留 | FR-10、FR-11、FR-13 |
 | `classflow.js` | `wilson95()` / `evaluateClues()` / `loadClues()` / `renderClueHtml()` / `clearClue()`（新增） | 学情线索：n ≥ 3、Wilson 上界 < 60%、三档中性措辞、可推翻 | FR-06 ~ FR-09 |
 | `classflow.js` | `beforeunload` 监听（新增） | 教师未归档离开时弹出确认 | FR-13 |
 | `classflow-cloud.js` | `fetchQuestionAnswer()`（新增） | 教师专用取标准答案与选项，避免 `fetchQuestions` 泄露答案 | FR-07 |
