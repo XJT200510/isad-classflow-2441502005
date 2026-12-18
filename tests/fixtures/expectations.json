@@ -1,0 +1,138 @@
+{
+  "roster": {
+    "data_rows": 10,
+    "import": {
+      "added": 8,
+      "skipped": 2,
+      "dup": 1,
+      "fmt": 1,
+      "empty": 0
+    },
+    "duplicate": {
+      "row": 3,
+      "duplicate_of_row": 2,
+      "sid": "2441502002"
+    },
+    "bad_format": {
+      "row": 9,
+      "sid": "1234567",
+      "reason": "7 位，需 8–12 位"
+    },
+    "missing_major": {
+      "row": 6,
+      "name": "陈晨",
+      "filled_as": "未填写"
+    },
+    "students": [
+      "张伟",
+      "李娜",
+      "王强",
+      "赵敏",
+      "陈晨",
+      "刘洋",
+      "周杰",
+      "郑爽"
+    ]
+  },
+  "questions": {
+    "count": 5,
+    "answers_index": {
+      "1": 1,
+      "2": 2,
+      "3": 0,
+      "4": 3,
+      "5": 1
+    },
+    "answers_letter": {
+      "1": "B",
+      "2": "C",
+      "3": "A",
+      "4": "D",
+      "5": "B"
+    }
+  },
+  "answers": {
+    "total": 20,
+    "per_question": {
+      "1": {
+        "total": 7,
+        "correct": 4,
+        "accuracy_pct": 57
+      },
+      "2": {
+        "total": 5,
+        "correct": 2,
+        "accuracy_pct": 40
+      },
+      "3": {
+        "total": 4,
+        "correct": 3,
+        "accuracy_pct": 75
+      },
+      "4": {
+        "total": 2,
+        "correct": 0,
+        "accuracy_pct": 0
+      },
+      "5": {
+        "total": 2,
+        "correct": 1,
+        "accuracy_pct": 50
+      }
+    }
+  },
+  "clues": {
+    "rule": "n >= 3 且 Wilson 95% 上界 < 0.60 才列入待核对",
+    "check": [
+      {
+        "name": "李娜",
+        "n": 3,
+        "k": 0,
+        "wilson95": [
+          0.0,
+          0.562
+        ]
+      }
+    ],
+    "insufficient": [
+      {
+        "name": "赵敏",
+        "n": 1
+      },
+      {
+        "name": "陈晨",
+        "n": 2
+      }
+    ],
+    "ok": [
+      {
+        "name": "张伟",
+        "n": 3,
+        "k": 3
+      },
+      {
+        "name": "王强",
+        "n": 3,
+        "k": 2
+      },
+      {
+        "name": "刘洋",
+        "n": 5,
+        "k": 3
+      },
+      {
+        "name": "周杰",
+        "n": 3,
+        "k": 1
+      }
+    ],
+    "not_answered": [
+      "郑爽"
+    ]
+  },
+  "completion": {
+    "roster_size": 8,
+    "answered_students": 7,
+    "percent": 88
+  }
+}

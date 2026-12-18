@@ -1,0 +1,146 @@
+{
+  "room": "ISAD",
+  "note": "8 名学生共 20 条作答；郑爽未作答；正确答案 B/C/A/D/B",
+  "answers": [
+    {
+      "id": 1,
+      "question_id": 1,
+      "display_name": "张伟",
+      "choice": 1,
+      "created_at": "2026-12-19T10:01:00+08:00"
+    },
+    {
+      "id": 2,
+      "question_id": 2,
+      "display_name": "张伟",
+      "choice": 2,
+      "created_at": "2026-12-19T10:02:00+08:00"
+    },
+    {
+      "id": 3,
+      "question_id": 3,
+      "display_name": "张伟",
+      "choice": 0,
+      "created_at": "2026-12-19T10:03:00+08:00"
+    },
+    {
+      "id": 4,
+      "question_id": 1,
+      "display_name": "李娜",
+      "choice": 0,
+      "created_at": "2026-12-19T10:04:00+08:00"
+    },
+    {
+      "id": 5,
+      "question_id": 2,
+      "display_name": "李娜",
+      "choice": 1,
+      "created_at": "2026-12-19T10:05:00+08:00"
+    },
+    {
+      "id": 6,
+      "question_id": 3,
+      "display_name": "李娜",
+      "choice": 1,
+      "created_at": "2026-12-19T10:06:00+08:00"
+    },
+    {
+      "id": 7,
+      "question_id": 1,
+      "display_name": "王强",
+      "choice": 1,
+      "created_at": "2026-12-19T10:07:00+08:00"
+    },
+    {
+      "id": 8,
+      "question_id": 2,
+      "display_name": "王强",
+      "choice": 0,
+      "created_at": "2026-12-19T10:08:00+08:00"
+    },
+    {
+      "id": 9,
+      "question_id": 3,
+      "display_name": "王强",
+      "choice": 0,
+      "created_at": "2026-12-19T10:09:00+08:00"
+    },
+    {
+      "id": 10,
+      "question_id": 1,
+      "display_name": "赵敏",
+      "choice": 1,
+      "created_at": "2026-12-19T10:10:00+08:00"
+    },
+    {
+      "id": 11,
+      "question_id": 1,
+      "display_name": "陈晨",
+      "choice": 0,
+      "created_at": "2026-12-19T10:11:00+08:00"
+    },
+    {
+      "id": 12,
+      "question_id": 2,
+      "display_name": "陈晨",
+      "choice": 0,
+      "created_at": "2026-12-19T10:12:00+08:00"
+    },
+    {
+      "id": 13,
+      "question_id": 1,
+      "display_name": "刘洋",
+      "choice": 1,
+      "created_at": "2026-12-19T10:13:00+08:00"
+    },
+    {
+      "id": 14,
+      "question_id": 2,
+      "display_name": "刘洋",
+      "choice": 2,
+      "created_at": "2026-12-19T10:14:00+08:00"
+    },
+    {
+      "id": 15,
+      "question_id": 3,
+      "display_name": "刘洋",
+      "choice": 0,
+      "created_at": "2026-12-19T10:15:00+08:00"
+    },
+    {
+      "id": 16,
+      "question_id": 4,
+      "display_name": "刘洋",
+      "choice": 0,
+      "created_at": "2026-12-19T10:16:00+08:00"
+    },
+    {
+      "id": 17,
+      "question_id": 5,
+      "display_name": "刘洋",
+      "choice": 0,
+      "created_at": "2026-12-19T10:17:00+08:00"
+    },
+    {
+      "id": 18,
+      "question_id": 1,
+      "display_name": "周杰",
+      "choice": 2,
+      "created_at": "2026-12-19T10:18:00+08:00"
+    },
+    {
+      "id": 19,
+      "question_id": 4,
+      "display_name": "周杰",
+      "choice": 0,
+      "created_at": "2026-12-19T10:19:00+08:00"
+    },
+    {
+      "id": 20,
+      "question_id": 5,
+      "display_name": "周杰",
+      "choice": 1,
+      "created_at": "2026-12-19T10:20:00+08:00"
+    }
+  ]
+}
