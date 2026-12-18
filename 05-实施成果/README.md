@@ -38,6 +38,11 @@
 | `classflow.js` | `wilson95()` / `evaluateClues()` / `loadClues()` / `renderClueHtml()` / `clearClue()`（新增） | 学情线索：n ≥ 3、Wilson 上界 < 60%、三档中性措辞、可推翻 | FR-06 ~ FR-09 |
 | `classflow.js` | `beforeunload` 监听（新增） | 教师未归档离开时弹出确认 | FR-13 |
 | `classflow-cloud.js` | `fetchQuestionAnswer()`（新增） | 教师专用取标准答案与选项，避免 `fetchQuestions` 泄露答案 | FR-07 |
+| `classflow.js` | `openDanmakuStage()` / `closeDanmakuStage()` / `stageShoot()`（新增，v1.5） | **课堂弹幕墙**：深色舞台、8 泳道调度、彩色胶囊（首字头像 + 昵称）、LIVE 顶栏（暂停 / 清屏 / 退出 / F 隐藏）、最新上墙条、试发输入；有云端身份时 2 秒增量轮询，无身份时本地示例循环 | FR-12（呈现层） |
+| `classflow.js` | `shoot()` / `pickLane()` / `avatarColor()` / `initialOf()` | 本机飘屏改胶囊（头像 + 昵称 + 内容），7 泳道不重叠；`prefers-reduced-motion` 降级为静态停留 | — |
+| `classflow.js` | `openTeacherPanel()` / `refreshTeacherList()` | 弹幕管理卡片化（头像 / HH:MM / 隐藏 / 已隐藏降权）+ 计数与 全部·可见·已隐藏 筛选 +「打开弹幕墙」入口 | FR-12 |
+| `classflow.js` | `openStudentPanel()` / `sendLive()` / `showIncomingQuestion()` | 发送区加字数计数与快捷弹幕 chips、已发送气泡；答题选项卡片化（字母徽章） | — |
+| `classflow.js` | `showStats()` / `renderClueHtml()` | 统计改 KPI 三块 + 横向条形图（正确项绿色 ✓）；线索区卡片化，文案与口径不变 | FR-06 ~ FR-09 |
 
 ## 验收证据要求
 

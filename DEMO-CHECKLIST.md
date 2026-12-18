@@ -42,7 +42,8 @@
 | ⑨ CSV | 点「导出 CSV」 | 下载 `q-1.csv`（表头 `question_id,option,count,ratio,is_correct,total,accuracy`） |
 | ⑩ 归档 | 「返回教师端」→ 底部「归档课堂数据」 | **下载 1 个 zip**（`classroom-data-ISAD-<日期>.zip`，内含 6 个文件）；toast 显示 **归档指纹**（12 位） |
 | ⑪ 看指纹 | 双击打开下载的 zip → 进 `classroom-data/<日期>/ISAD/` → 打开 `summary.json` | `pseudonym.keyId`（8 位）、`archiveId`、`files[].sha256`、`prevChainHash: null`、`chainHash`；顺手看 `roster.json` 每生含 `major` / `class` |
-| ⑫ 安全（可选） | 终端跑 `node tests/privacy.test.js` | 18 条断言全过（HMAC ≠ 无盐哈希） |
+| ⑫ 弹幕墙（可选，10 秒） | 教师端「弹幕管理」右上「**打开弹幕墙**」 | 深色大屏舞台：LIVE 顶栏、弹幕胶囊从右向左滚动（不重叠）、底部最新上墙；可在输入框试发一条；`F` 隐藏顶栏、`Esc` 退出 |
+| ⑬ 安全（可选） | 终端跑 `node tests/privacy.test.js` | 18 条断言全过（HMAC ≠ 无盐哈希） |
 
 **收尾三句（口头）**：假名化≠匿名化（密钥在教师本机）；纯前端口令校验不构成服务端鉴权；学情线索是线索不是诊断。
 
