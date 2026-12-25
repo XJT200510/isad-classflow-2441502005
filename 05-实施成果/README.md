@@ -17,7 +17,7 @@
     ├── tc-*.png              主用例证据（TC-B-001~003、TC-C-001/002、TC-E-001/002、TC-F-001~006/008/011）
     ├── rehearsal-*.png       双窗口彩排截图（导入预览 / 导入后名单 / 新题统计 / 线索 / 归档）
     ├── rehearsal-log.txt     彩排运行日志（各段耗时与结论）
-    ├── reg-*.png             回归项截图（练习入口、考勤状态标记）
+    ├── reg-*.png             回归项截图（实验指引入口、考勤状态标记）
     ├── ui-*.png              v1.5–v1.6 界面改版截图（课堂大屏、发布题目、统计条形图、教师/学生面板）
     ├── qr-00 ~ qr-12-*.png   v1.7–v1.11 扫码课堂 E2E 截图（开课 → 加入 → 作答 → 弹幕墙 → 收起课堂码 → 多条弹幕 → 置顶提问 → 综合结算）
     ├── terminal-security.txt 语法检查 / 权限校验 / 回滚演练终端输出
@@ -40,7 +40,7 @@
 | `classflow-cloud.js` | `fetchQuestionAnswer()`（新增） | 教师专用取标准答案与选项，避免 `fetchQuestions` 泄露答案 | FR-07 |
 | `classflow.js` | `openDanmakuStage()` / `renderStageQ()` / `refreshStageQ()` / `loadStageQuestions()` / `stageShoot()` / `closeDanmakuStage()`（新增，v1.5） | **课堂大屏（题目 + 实时统计 + 弹幕 同屏）**：左侧当前题目与选项实时柱状条（作答 / 正确率 / 完成率 KPI，`‹ ›` 或 `← →` 切题，每 2 秒刷新）；右侧 8 泳道（≤700px 4 泳道）弹幕胶囊 + 最新上墙 + 发送框（`sendDanmaku` 写云端后增量拉取去重）；顶栏 LIVE / 计数 / 暂停 / 清屏 / 退出（F / Esc）；无身份显示空状态不编造演示数据 | FR-12（呈现层） |
 | `classflow.js` | `pickLane()` / `avatarColor()` / `initialOf()` | 大屏泳道调度与头像取色工具；**页面飘屏 `shoot()` 与工具条「弹幕」入口已移除（v1.5.1）**，弹幕仅在课堂大屏 / 管理台 / 学生端列表呈现 | — |
-| `classflow.js` | `openClassHome()` / `openLiveEntry()` / `initDock()`（v1.6 导航重构；v1.9.1 学生入口修正） | 工具条 5 项（名单/课堂/互动/练习/上传）：「课堂」= 登录与身份弹窗——**教师**显示「进入课堂大屏 / 教师工作台」，**学生**只显示「进入答题面板」；`openDanmakuStage()` 对学生误入直接转答题面板（BUG-007）；「互动」= 已登录教师直接进课堂大屏、学生进学生端面板 | — |
+| `classflow.js` | `openClassHome()` / `openLiveEntry()` / `initDock()`（v1.6 导航重构；v1.9.1 学生入口修正） | 工具条 5 项（名单/课堂/互动/指引/上传；v1.12 起「练习」改「指引」，不再引用教材页）：「课堂」= 登录与身份弹窗——**教师**显示「进入课堂大屏 / 教师工作台」，**学生**只显示「进入答题面板」；`openDanmakuStage()` 对学生误入直接转答题面板（BUG-007）；「互动」= 已登录教师直接进课堂大屏、学生进学生端面板 | — |
 | `classflow.js` | `openDanmakuStage()` 内 `#cfStagePublish` 表单（v1.6） | **大屏直接发布题目**：顶栏「＋ 发布题目」展开左栏底部表单（题干 / 选项 / 正确答案），`publishQuestion` 成功后自动切到新题；表单独立于每 2 秒重绘的题目区 | FR-12 |
 | `classflow.js` | `openTeacherPanel()` / `refreshTeacherList()` | 弹幕管理卡片化（头像 / HH:MM / 隐藏 / 已隐藏降权）+ 计数与 全部·可见·已隐藏 筛选；大屏顶栏与「课堂」弹窗提供「教师工作台」入口 | FR-12 |
 | `classflow.js` | `openStudentPanel()` / `sendLive()` / `showIncomingQuestion()` | 发送区加字数计数与快捷弹幕 chips、已发送气泡；答题选项卡片化（字母徽章） | — |

@@ -19,7 +19,7 @@
 <body>
   <div class="demo-wrap">
     <h1>ClassFlow 独立演示台</h1>
-    <div class="sub">本页仅用于功能演示与测试，不依赖数字教材页面；右下角浮层由 <code>classflow.js</code> 自动挂载。</div>
+    <div class="sub">本页是 ClassFlow 独立演示台（仓库已移除原教材页面，不含任何教材内容）；右下角浮层由 <code>classflow.js</code> 自动挂载。</div>
 
     <div class="demo-card">
       <b>演示路径一：名单导入</b>
@@ -54,12 +54,11 @@
     </div>
 
     <div class="demo-tip">
-      提示：本页不含教材正文，因此不会加载 <code>images/</code> 下的插图；ClassFlow 功能不受影响。<br>
-      如需查看完整教材，请打开 <a href="html教材/index.html">html教材/index.html</a>。
+      提示：本仓库是独立实验包，不包含原数字教材页面；全部功能可直接在本页与 <a href="tests/harness.html">tests/harness.html</a> 实验。<br>
+      手机扫码课堂请在本机运行 <code>start-demo.bat</code> 选 <code>5</code>（或 <code>python server.py</code>）后打开 <code>stage.html</code>。
     </div>
   </div>
 
-  <script src="app.js"></script>
   <script>
     /* 云端 CORS 只放行本机 localhost；在 GitHub Pages / 局域网 IP / file:// 打开时自动改用本地 mock 云端，
        保证「网页版」同浏览器双窗口仍可互通（不跨电脑）；跨设备请用 server.py 手机扫码课堂。可用 ?mock=1 强制 mock。 */

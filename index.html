@@ -1,12 +1,105 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=html%E6%95%99%E6%9D%90/index.html">
-  <title>《信息系统分析与设计》数字教材</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClassFlow 课堂互动系统 · 独立实验站</title>
+<style>
+  :root{ --dark:#0E2F3A; --teal:#0F6E8C; --teal2:#14B8A6; --ink:#1B2B32; --mute:#5A6B73; --line:#D5E2E6; --bg:#F2F7F8; }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--ink);line-height:1.75;
+    background:linear-gradient(180deg,#ecf9fb 0%,#f8f5ff 42%,#f3f8fb 100%);min-height:100vh}
+  .wrap{max-width:960px;margin:0 auto;padding:34px 22px 48px}
+  .hero{background:linear-gradient(135deg,#0E2F3A,#0F6E8C 62%,#1497A8);color:#fff;border-radius:18px;
+    padding:26px 28px;box-shadow:0 18px 46px rgba(14,47,58,.22)}
+  .hero h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .hero p{margin:0;font-size:13.5px;color:#d7eef4;line-height:1.8}
+  .tag{display:inline-block;font-size:11.5px;font-weight:700;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.24);
+    border-radius:999px;padding:2px 10px;margin-bottom:10px;letter-spacing:.06em}
+  h2{font-size:17px;margin:26px 0 10px;color:var(--dark)}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .card{display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px 16px;text-decoration:none;color:inherit;
+    box-shadow:0 6px 18px rgba(15,38,52,.06);transition:transform .16s,border-color .16s,box-shadow .16s}
+  .card:hover{transform:translateY(-2px);border-color:var(--teal2);box-shadow:0 12px 28px rgba(15,38,52,.12);text-decoration:none}
+  .card b{display:block;font-size:14.5px;color:var(--teal);margin-bottom:3px}
+  .card span{display:block;font-size:12.5px;color:var(--mute);line-height:1.7}
+  .card code{font-size:12px;background:#eef5f7;border-radius:4px;padding:1px 5px;color:#0f5c75;word-break:break-all}
+  .note{background:#fff8e8;border:1px solid #f0d49a;border-radius:12px;padding:12px 15px;font-size:12.5px;color:#7a5a14;line-height:1.8}
+  ol{margin:8px 0 0 20px;padding:0;font-size:13px;line-height:1.95;color:#33475b}
+  .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 4px 14px rgba(15,38,52,.05)}
+  .panel h3{margin:0 0 4px;font-size:14px;color:var(--dark)}
+  .foot{margin-top:26px;font-size:12px;color:#7b8b95;line-height:1.8;border-top:1px dashed var(--line);padding-top:14px}
+  .foot a{color:var(--teal)}
+  @media (max-width:720px){ .grid,.cols{grid-template-columns:1fr} .hero{padding:20px} }
+</style>
 </head>
 <body>
-  <p>正在打开数字教材；如果没有自动跳转，请<a href="html%E6%95%99%E6%9D%90/index.html">点击这里</a>。</p>
+<div class="wrap">
+  <header class="hero">
+    <span class="tag">信息系统分析与设计 · 期末上机 · 独立实验站</span>
+    <h1>ClassFlow 课堂互动系统</h1>
+    <p>
+      本仓库是「ClassFlow 课堂互动系统优化」期末上机项目的<strong>独立实验站</strong>：<strong>已移除原课程数字教材页面与教材脚本</strong>，
+      只保留改造后的 ClassFlow 代码、课堂服务、测试与 D1–D8 交付文档，可直接打开实验。<br>
+      学号 / 姓名：2441502005 / 徐吉涛　·　选题：课堂数据归仓 + 考核公平性增强
+    </p>
+  </header>
+
+  <h2>直接实验 · 四个入口</h2>
+  <div class="grid">
+    <a class="card" href="demo.html">
+      <b>① 独立演示台 <code>demo.html</code></b>
+      <span>名单导入 / 课堂登录 / 发题答题 / 统计与学情线索 / 归档。本机 <code>localhost</code> 走真实云端；GitHub Pages 等在线版自动切换为浏览器本地 mock（同一浏览器双窗口互通）。</span>
+    </a>
+    <a class="card" href="tests/harness.html">
+      <b>② 安全测试台 <code>tests/harness.html</code></b>
+      <span>本地 mock 云端，不碰线上数据，可「载入演示题库」或「清空演示数据」；单机演示首选，适合反复实验。</span>
+    </a>
+    <a class="card" href="stage.html">
+      <b>③ 教师大屏 <code>stage.html</code></b>
+      <span>手机扫码课堂：开课生成 6 位课堂码 + 二维码、发布题目（可带图片）、弹幕墙、置顶提问加分、综合结算、导出归档。需先在本机运行 <code>python server.py</code>（或 <code>start-demo.bat</code> 选 5），仅本机 127.0.0.1 打开。</span>
+    </a>
+    <a class="card" href="s.html">
+      <b>④ 学生手机端 <code>s.html</code></b>
+      <span>同一 Wi-Fi 扫码进入：学号 + 姓名实名加入（按名单核验）、一题一答、实名弹幕与置顶提问。通常由大屏二维码跳转。</span>
+    </a>
+  </div>
+
+  <h2>一键启动（推荐）</h2>
+  <div class="cols">
+    <div class="panel">
+      <h3>双击 <code>start-demo.bat</code></h3>
+      <ol>
+        <li><b>1</b> 安全演示（本地 mock，单机双窗口，不碰线上）★推荐</li>
+        <li><b>2</b> 真实云端演示（需按 <code>vendor/README.md</code> 放入课程组 SDK）</li>
+        <li><b>3</b> 仅启动服务（自己开浏览器）</li>
+        <li><b>4</b> 自检（语法 + 53 条 JS 单测 + 11 项后端单测）</li>
+        <li><b>5</b> 手机扫码课堂（教师大屏 + 学生扫码答题 / 弹幕）</li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h3>或命令行</h3>
+      <ol>
+        <li><code>python -m http.server 8000</code> → 打开本页 / <code>demo.html</code></li>
+        <li><code>python server.py</code> → 打开 <code>http://127.0.0.1:8000/stage.html</code>（手机扫码课堂）</li>
+        <li><code>python demo_launcher.py --selftest</code> → 全量自检</li>
+      </ol>
+    </div>
+  </div>
+
+  <h2>交付文档</h2>
+  <div class="note">
+    <b>建议阅读顺序</b>：<code>README.md</code>（项目说明）→ <code>改进方向说明.md</code>（对照作业要求说明具体改进方向）→
+    <code>05-实施成果/README.md</code>（与基线差异）→ <code>06-测试报告.md</code>（测试证据）→ <code>SUBMISSION.md</code>（提交清单与 Issue 正文）。
+    D1–D8 文档：<code>01-规划与可行性.md</code>、<code>02-需求分析.md</code>、<code>03-总体设计.md</code>、<code>04-详细设计.md</code>、
+    <code>05-实施成果/</code>、<code>06-测试报告.md</code>、<code>07-部署交付.md</code>、<code>08-AI交互过程证明.md</code>。
+  </div>
+
+  <div class="foot">
+    说明：本页为 GitHub Pages / 本机静态服务的根入口（<code>index.html</code>）；原教材跳转页、<code>html教材/</code> 与教材脚本 <code>app.js</code> 已移除，
+    仓库不再包含原教材内容。云端接口只放行本机来源，在线版发题/答题/弹幕自动使用浏览器本地 mock；跨电脑或手机互动请用 ③④ 手机扫码课堂。
+  </div>
+</div>
 </body>
 </html>

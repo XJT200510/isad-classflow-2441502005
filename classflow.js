@@ -1,6 +1,6 @@
 /* ===========================================================
    ClassFlow · 《信息系统分析与设计》课堂悬浮条
-   功能：名单导入 / 考勤状态标记 / 选课名单.json 生成 · 弹幕 · 练习入口
+   功能：名单导入 / 考勤状态标记 / 选课名单.json 生成 · 弹幕 · 课堂互动 · 实验指引
    依赖：无（原生 JS）；样式见 style.css 末尾 ClassFlow 段
    =========================================================== */
 (function(){
@@ -41,13 +41,6 @@
   }
   function trim(v){ return String(v == null ? "" : v).trim(); }
   function byId(id){ return document.getElementById(id); }
-  function baseHref(){
-    try { return decodeURIComponent(location.pathname).indexOf("html教材") > -1 ? "" : "../html教材/"; }
-    catch(e){ return ""; }
-  }
-  function isHomepage(){
-    return /index\.html$/.test(location.pathname) && decodeURIComponentSafe(location.pathname).indexOf("html教材") > -1;
-  }
   function decodeURIComponentSafe(s){
     try { return decodeURIComponent(s); } catch(e){ return s; }
   }
@@ -457,7 +450,7 @@
         '<button type="button" class="cf-tool" data-cf="roster"><span class="cf-ico">名</span><span>名单</span></button>' +
         '<button type="button" class="cf-tool" data-cf="class"><span class="cf-ico">堂</span><span>课堂</span></button>' +
         '<button type="button" class="cf-tool" data-cf="live"><span class="cf-ico">互</span><span>互动</span></button>' +
-        '<button type="button" class="cf-tool" data-cf="practice"><span class="cf-ico">练</span><span>练习</span></button>' +
+        '<button type="button" class="cf-tool" data-cf="practice"><span class="cf-ico">引</span><span>指引</span></button>' +
         '<button type="button" class="cf-tool" data-cf="export" title="上传到线上仓库（GitHub）"><span class="cf-ico">云</span><span>上传</span></button>' +
       '</div>' +
       '<button type="button" class="cf-toggle" id="cfToggle" aria-expanded="false" aria-controls="cfTools" aria-label="展开 ClassFlow 课堂工具">' +
@@ -472,14 +465,6 @@
       dock.classList.toggle("open", open);
       this.setAttribute("aria-expanded", String(open));
       this.setAttribute("aria-label", (open ? "收起" : "展开") + " ClassFlow 课堂工具");
-      if(open && !hasRoster() && isHomepage()){
-        var prompted = false;
-        try { prompted = sessionStorage.getItem(SESSION_KEY) === "1"; } catch(e){}
-        if(!prompted){
-          try { sessionStorage.setItem(SESSION_KEY, "1"); } catch(e){}
-          openImport();
-        }
-      }
     });
 
     dock.addEventListener("click", function(e){
@@ -494,7 +479,7 @@
         else if(id0.role === "teacher") openDanmakuStage();
         else openStudentPanel(id0);
       }
-      else if(action === "practice") openPractice();
+      else if(action === "practice") openGuide();
       else if(action === "export") openUploadModal();
     });
   }
@@ -1955,24 +1940,25 @@
     document.body.classList.remove("cf-stage-open");
   }
 
-  /* ---------------- 练习入口 ---------------- */
-  function openPractice(){
-    var titles = [
-      "信息系统与智能体概述", "规划与可行性", "需求分析", "总体设计与架构",
-      "知识库与提示词", "记忆与多模态", "工作流与多智能体", "低代码与 AI 编程", "实施测试与项目管理"
+  /* ---------------- 实验指引（独立实验站，不含原教材内容） ---------------- */
+  function openGuide(){
+    var items = [
+      { tag: "A1 名单导入健壮性", desc: "重复学号标红并提示与第几行重复、8–12 位格式校验、专业/班级缺省填「未填写」、自动识别「班级」列、预览全量行、导入汇总。入口：工具条「名单」。" },
+      { tag: "A4 答题统计增强", desc: "选项数随题目动态、正确率、空状态、CSV 导出、学情线索（n≥3 且 Wilson 95% 上界 <60%，三档中性措辞、教师可推翻）。入口：工具条「互动」→ 课堂大屏 / 教师工作台。" },
+      { tag: "A5 课堂数据入仓", desc: "6 个文件打包 1 个 zip（xAPI 结构）；学号 HMAC-SHA-256 假名化（密钥仅存本机）、姓名只留姓氏、链式哈希 + archiveId 锚点。入口：教师工作台 / 大屏「导出归档」。" },
+      { tag: "手机扫码课堂", desc: "大屏开课出 6 位课堂码 + 二维码（可收起并放大其余区域）；学生手机合法学号 + 姓名实名加入 → 答题 / 实名弹幕；题目可带图片；置顶提问加分 + 综合结算。入口：start-demo.bat 选 5（或 python server.py）→ stage.html。" },
+      { tag: "弹幕墙与交互", desc: "5 条轨道避让的弹幕墙（固定 70px/s、循环上屏、暂停/继续、减少动态降级），最新上墙保留 4 条；支持隐藏/恢复与弹幕管理。" },
+      { tag: "测试与证据", desc: "53 条 JS 单测 + 11 项后端单测 + 21 条功能 E2E + 28 条扫码 E2E；7 条缺陷闭环（BUG-001~007）。命令：python demo_launcher.py --selftest。" }
     ];
-    var cards = titles.map(function(t, i){
-      var n = i + 1 < 10 ? "0" + (i + 1) : String(i + 1);
-      return '<a class="cf-practice-card" href="' + baseHref() + 'ch' + n + '.html"><b>第 ' + n + " 章</b>" + esc(t) + "</a>";
+    var cards = items.map(function(it){
+      return '<div class="cf-practice-card"><b>' + esc(it.tag) + "</b>" + esc(it.desc) + "</div>";
     }).join("");
     var body =
-      '<p class="cf-sub">九章练习与实验入口均来自教材现有页面，点击即可打开。</p>' +
-      '<div class="cf-practice-grid">' + cards +
-        '<a class="cf-practice-card" href="' + baseHref() + 'lab-redesign.html"><b>实验体系</b>抗 AI 代做四机制</a>' +
-        '<a class="cf-practice-card" href="' + baseHref() + 'project-packs.html"><b>场景项目包</b>三套贯穿式项目</a>' +
-        '<a class="cf-practice-card" href="' + baseHref() + '课程实验环境.html"><b>实验环境</b>平台与工具说明</a>' +
-      "</div>";
-    openModal("练习入口", body, '<button type="button" class="cf-btn ghost" data-cf-modal="close">关闭</button>');
+      '<p class="cf-sub">本仓库为独立实验站（已移除原数字教材页面）。以下是按作业要求落地的改进方向与实验入口，详见仓库 <code>改进方向说明.md</code>。</p>' +
+      '<div class="cf-practice-grid">' + cards + "</div>";
+    openModal("实验指引", body,
+      '<button type="button" class="cf-btn" data-cf-modal="import">打开名单导入</button>' +
+      '<button type="button" class="cf-btn ghost" data-cf-modal="close">关闭</button>');
   }
 
   /* ---------------- 启动 ---------------- */

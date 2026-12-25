@@ -6,7 +6,7 @@
 
 | 命令 | 覆盖版本 | 结果 |
 |---|---|---|
-| `node --check classflow.js` / `classflow-cloud.js` / `app.js` | 1.1.0 → 1.3.2 | 全部 OK（见 `05-实施成果/screenshots/terminal-security.txt`） |
+| `node --check classflow.js` / `classflow-cloud.js` / `app.js` | 1.1.0 → 1.3.2 | 全部 OK（见 `05-实施成果/screenshots/terminal-security.txt`；`app.js` 已于 1.12.0 随教材内容移除） |
 | `node tests/privacy.test.js` | 1.2.0 → 1.3.2 | 18 通过 / 0 失败（HMAC≠无盐哈希、Wilson 区间、线索分档） |
 | `node tests/roster.test.js` | 1.2.0 → 1.3.4 | 24 通过 / 0 失败（1.3.4 起新增 8 条班级断言；之前为 16） |
 | `node tests/teacher-code.test.js` | 1.1.0 → 1.3.2 | 11 通过 / 0 失败 |
@@ -24,8 +24,33 @@
 | `python tests/test_server.py` | 1.11.0 | **11/11**（新增置顶提问加分/相似度/结算/归档假名化） |
 | `tests/e2e-qr.js` | 1.11.0 | **28 PASS / 0 FAIL**（新增置顶提问加分、综合结算、结算 CSV、结束自动结算） |
 | `tests/e2e-rehearsal.js` | 1.9.1 | 第 6 遍通过（含学生「课堂」入口回归：仅「进入答题面板」，答 #6 统计 1 份） |
+| `tests/e2e-run.js` | 1.12.0 | **21 PASS / 0 FAIL / 1 SKIP**（移除教材页、精简 style.css 后复跑一致） |
+| `tests/e2e-regression.js` | 1.12.0 | 通过（R5 打开「实验指引」弹窗；无教材链接） |
+| `tests/e2e-rehearsal.js` | 1.12.0 | 第 7 遍通过（独立实验站，无教材依赖） |
+| `python demo_launcher.py --selftest` | 1.12.0 | 全过（语法 4 JS + 2 Python + 53 条 JS 单测 + 11 项后端单测） |
 
 > 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
+
+## [1.12.0] - 2026-12-25
+
+### 变更（按要求移除全部原教材内容，改为独立实验站；补充改进方向说明）
+- **移除原教材内容**
+  - 删除 `html教材/`（ch01–ch09、index、lab-redesign、project-packs、课程实验环境 共 13 个教材页面）与 `app.js`（教材交互脚本：术语浮窗 / 进度 / 导出 PDF）
+  - 重写根 `index.html`：由教材跳转页改为**独立实验站导航页**（四个实验入口：demo.html / tests/harness.html / stage.html / s.html；启动方式；文档索引；明确声明仓库不含原教材内容）
+  - `style.css`：删除第 1–401 行教材页面样式（门户、章节布局、术语浮窗、课件画廊等），只保留 `:root` 基础变量 + 基础排版 + 全部 `.cf-*` ClassFlow 样式（938 → 559 行）
+  - `demo.html`：移除 `<script src="app.js">`、教材提示与教材链接；改为独立演示台说明
+  - `demo_launcher.py`：`--selftest` 语法检查去掉 `app.js`（4 个 JS + 2 个 Python）
+- **ClassFlow 不再依赖教材页**
+  - `classflow.js`：删除 `baseHref()` / `isHomepage()` 与教材首页自动弹导入逻辑；工具条「练习」（指向教材九章）改为「**指引**」（`openGuide()`，`data-cf="practice"` 保留）——打开仓库内「实验指引」弹窗：A1/A4/A5、手机扫码课堂、弹幕墙、测试与证据 6 张卡片 + 「打开名单导入」按钮，不引用任何教材页面
+- **新增 `改进方向说明.md`**：对照作业要求（四个重点方向 + A1/A4/A5 + 加分项）逐项说明六个改进方向（名单健壮性、统计与学情线索、数据入仓与隐私、考核公平性与智能性、课堂交互与多端可用性、质量保障），附「改进方向总览表」与「仓库独立性与直接实验方式」
+- **文档同步**：`README.md`（仓库独立性声明、改进方向表、快速开始/目录结构/交付物索引/许可）、`01`（Won't 论证与移除说明）、`02`（方向 4 去向）、`03`（静态资源承载内容）、`04`（导航 5 项、去教材页措辞）、`06`（回归 R5/R6）、`07`（运行方式/Pages/版权检查）、`05-实施成果/README.md`、`DEMO-CHECKLIST.md`、`SUBMISSION.md`、`docs/ui-redesign-plan.md`
+- `server.py` `VERSION` 1.11.0 → 1.12.0
+
+### 验证
+- `python demo_launcher.py --selftest`：全部通过（53 条 JS 单测 + 11 项后端单测）
+- `tests/e2e-run.js`：21 PASS / 0 FAIL / 1 SKIP；`tests/e2e-regression.js`：R5 打开「实验指引」弹窗；`tests/e2e-rehearsal.js` 第 7 遍通过
+- 无头浏览器冒烟：`/` 返回 200（独立实验站导航，4 个入口链接正确）；`demo.html` 文本不含「html教材 / 数字教材」；`tests/harness.html` 指引弹窗 6 张卡片、0 页面错误
+- 刷新截图 `05-实施成果/screenshots/reg-practice.png`（新「实验指引」弹窗）
 
 ## [1.11.0] - 2026-12-25
 

@@ -176,7 +176,7 @@ def selftest():
             print("  %s %s" % ("OK " if os.path.exists(os.path.join(ROOT, f)) else "缺失", f))
         ok_all = ok_all and os.path.exists(os.path.join(ROOT, "classflow.js"))
     else:
-        for f in ("classflow.js", "classflow-cloud.js", "app.js", "stage.js", "s.js"):
+        for f in ("classflow.js", "classflow-cloud.js", "stage.js", "s.js"):
             r = subprocess.run([node, "--check", os.path.join(ROOT, f)], capture_output=True, text=True)
             print("  %s node --check %s" % ("PASS" if r.returncode == 0 else "FAIL", f))
             ok_all = ok_all and r.returncode == 0
