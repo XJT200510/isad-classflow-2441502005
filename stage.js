@@ -18,7 +18,11 @@
     es: null,
     pollTimer: null,
     refreshTimer: null,
-    lastLanJson: ""
+    lastLanJson: "",
+    dmSeen: {},
+    dmPills: {},
+    dmLaneFree: [0, 0, 0, 0, 0],
+    pendingImage: ""
   };
 
   function $(id) { return document.getElementById(id); }
@@ -46,6 +50,52 @@
   function maskSid(sid) {
     var s = String(sid == null ? "" : sid);
     return s.length > 4 ? "****" + s.slice(-4) : s;
+  }
+
+  /* ---------------- 弹幕墙（胶囊泳道，沿用课堂大屏视觉） ---------------- */
+  var DM_COLORS = ["#2dd4bf", "#60a5fa", "#f472b6", "#a78bfa", "#fbbf24", "#34d399", "#38bdf8", "#fb923c"];
+  function dmColor(name) {
+    var s = String(name || "?"), h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;
+    return DM_COLORS[h % DM_COLORS.length];
+  }
+  function initialOf(name) {
+    var s = String(name || "?").trim();
+    return s ? s.charAt(0) : "?";
+  }
+  function removeDmPill(id) {
+    var el = S.dmPills[id];
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    delete S.dmPills[id];
+  }
+  function spawnDmPill(d, delay) {
+    if (S.dmPills[d.id]) return;
+    var lanesEl = $("dmLanes");
+    if (!lanesEl) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var now = Date.now();
+    var lane = 0;
+    for (var i = 1; i < S.dmLaneFree.length; i++) {
+      if (S.dmLaneFree[i] < S.dmLaneFree[lane]) lane = i;
+    }
+    var text = String(d.content || "");
+    var dur = 5.6 + Math.min(3.2, text.length * 0.1);
+    S.dmLaneFree[lane] = now + (delay || 0) + dur * 560;
+    var pill = document.createElement("div");
+    pill.className = "dm-pill";
+    pill.style.top = (lane * 20 + 2) + "%";
+    pill.style.setProperty("--c", dmColor(d.displayName));
+    pill.style.animationDuration = dur + "s";
+    if (delay) pill.style.animationDelay = delay + "ms";
+    pill.innerHTML = '<i class="dm-ava">' + esc(initialOf(d.displayName)) + "</i>" +
+      '<b class="dm-nick">' + esc(d.displayName) + "</b>" +
+      '<span class="dm-msg">' + esc(text) + "</span>";
+    pill.addEventListener("animationend", function () {
+      if (pill.parentNode) pill.parentNode.removeChild(pill);
+      if (S.dmPills[d.id] === pill) delete S.dmPills[d.id];
+    });
+    lanesEl.appendChild(pill);
+    S.dmPills[d.id] = pill;
   }
   function api(method, path, body) {
     var opt = { method: method, cache: "no-store", headers: {} };
@@ -182,6 +232,13 @@
   function clearSaved() {
     try { localStorage.removeItem(LS); } catch (e) {}
   }
+  // 课堂码 / 二维码面板：默认展开，教师可收起（收起后不显示码与二维码，已加入学生不受影响）
+  function setJoinOpen(open) {
+    var p = $("joinPanel"), c = $("joinCollapsed");
+    if (!p || !c) return;
+    p.hidden = !open;
+    c.hidden = !!open;
+  }
   function showStart(msg) {
     $("liveView").hidden = true;
     $("startView").hidden = false;
@@ -191,6 +248,10 @@
     $("onlinePill").hidden = true;
     $("startHint").textContent = msg || "";
     $("btnStart").disabled = false;
+    S.dmSeen = {};
+    S.dmPills = {};
+    S.dmLaneFree = [0, 0, 0, 0, 0];
+    if ($("dmLanes")) $("dmLanes").innerHTML = "";
     S.sessionId = null;
     S.code = null;
     S.state = null;
@@ -241,6 +302,7 @@
     $("btnArchive").hidden = false;
     $("btnEnd").hidden = false;
     $("onlinePill").hidden = false;
+    setJoinOpen(true);
     renderCodeAndQR();
     startSSE();
     if (S.pollTimer) clearInterval(S.pollTimer);
@@ -276,11 +338,21 @@
       $("noQuestion").hidden = false;
       $("qCard").hidden = true;
       $("qMeta").textContent = "";
+      $("qImgWrap").hidden = true;
+      $("qImage").removeAttribute("src");
     } else {
       $("noQuestion").hidden = true;
       $("qCard").hidden = false;
       $("qMeta").textContent = "#" + q.id + " · " + fmtTime(q.createdAt) + " 发布";
-      $("qStem").textContent = q.stem;
+      $("qStem").textContent = q.stem || "";
+      $("qStem").hidden = !q.stem;
+      if (q.image) {
+        $("qImgWrap").hidden = false;
+        $("qImage").src = q.image;
+      } else {
+        $("qImgWrap").hidden = true;
+        $("qImage").removeAttribute("src");
+      }
       var total = stats.total || 0;
       $("qOpts").innerHTML = (q.options || []).map(function (text, i) {
         var cnt = (stats.counts && stats.counts[i]) || 0;
@@ -299,7 +371,28 @@
     }
 
     var dms = st.danmaku || [];
+    var visibleDms = dms.filter(function (d) { return d.visible !== false; });
     $("dmCount").textContent = dms.length ? "共 " + dms.length + " 条" : "";
+
+    // 弹幕墙：新弹幕生成胶囊飞过；被隐藏的移除；首次加载补播最近几条（最多 8 条）
+    var fresh = [];
+    dms.forEach(function (d) {
+      if (d.visible === false) {
+        if (S.dmSeen[d.id]) { S.dmSeen[d.id] = false; removeDmPill(d.id); }
+        return;
+      }
+      if (!S.dmSeen[d.id]) { S.dmSeen[d.id] = true; fresh.push(d); }
+    });
+    if (fresh.length > 8) fresh = fresh.slice(-8);
+    fresh.forEach(function (d, i) { spawnDmPill(d, i === 0 ? 0 : i * 260); });
+
+    $("dmEmpty").hidden = visibleDms.length > 0;
+    var feedDms = visibleDms.slice(-2);
+    $("dmFeed").innerHTML = feedDms.length ? feedDms.map(function (d) {
+      return '<span class="dm-feed-item" style="--c:' + dmColor(d.displayName) + '"><b>' + esc(d.displayName) + "</b>" + esc(d.content) + "</span>";
+    }).join("") : '<span class="dm-feed-empty">弹幕将在这里实时上墙…</span>';
+
+    // 管理列表（隐藏 / 恢复），放在可折叠的「弹幕管理」里
     $("dmList").innerHTML = dms.length ? dms.map(function (d) {
       var hidden = d.visible === false;
       return '<div class="dm-row' + (hidden ? " hidden" : "") + '">' +
@@ -393,22 +486,90 @@
     });
   }
 
+  /* ---------------- 题目配图：读取 → 压缩（≤1200px、≤1.2MB）→ data URL ---------------- */
+  var IMG_MAX_SIDE = 1200;
+  var IMG_MAX_CHARS = 1500000;   // base64 字符上限（约 1.1 MB 二进制）
+  function fileToImageDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) return reject(new Error("未选择图片"));
+      if (!/^image\/(png|jpeg|webp|gif)$/i.test(file.type || "")) return reject(new Error("只支持 PNG / JPG / WebP / GIF 图片"));
+      if (file.size > 8 * 1024 * 1024) return reject(new Error("图片过大（请选 ≤ 8 MB 的图片）"));
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("读取图片失败")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("图片无法解析，请换一张")); };
+        img.onload = function () {
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) return reject(new Error("图片尺寸无效"));
+          function draw(scale) {
+            var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+            var canvas = document.createElement("canvas");
+            canvas.width = cw; canvas.height = ch;
+            var ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            return canvas;
+          }
+          var canvas = draw(Math.min(1, IMG_MAX_SIDE / Math.max(w, h)));
+          var q = 0.86;
+          var out = canvas.toDataURL("image/jpeg", q);
+          while (out.length > IMG_MAX_CHARS && q > 0.46) {
+            q -= 0.12;
+            out = canvas.toDataURL("image/jpeg", q);
+          }
+          if (out.length > IMG_MAX_CHARS) {
+            canvas = draw(Math.min(1, IMG_MAX_SIDE / Math.max(w, h)) * 0.7);
+            out = canvas.toDataURL("image/jpeg", 0.7);
+          }
+          if (out.length > IMG_MAX_CHARS) return reject(new Error("图片压缩后仍过大，请换小一点的图片"));
+          resolve(out);
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function clearImage() {
+    S.pendingImage = "";
+    $("inImage").value = "";
+    $("imgPreview").hidden = true;
+    $("imgPreviewEl").removeAttribute("src");
+    $("imgNote").textContent = "";
+  }
+  function onImagePick(e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    $("imgNote").textContent = "正在压缩…";
+    fileToImageDataUrl(f).then(function (url) {
+      S.pendingImage = url;
+      $("imgPreviewEl").src = url;
+      $("imgPreview").hidden = false;
+      $("imgNote").textContent = "已就绪：约 " + Math.max(1, Math.round(url.length * 0.75 / 1024)) + " KB（已压缩，可发布）";
+    }).catch(function (err) {
+      clearImage();
+      $("imgNote").textContent = (err && err.message) || "图片处理失败";
+    });
+  }
+
   function onPublish(e) {
     e.preventDefault();
     if (!S.sessionId) return;
     var stem = $("inStem").value.trim();
+    var image = S.pendingImage || "";
     var opts = $("inOpts").value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
     var ans = parseInt($("inAns").value, 10);
     if (!isFinite(ans)) ans = 0;
-    if (!stem) { toast("请输入题干"); $("inStem").focus(); return; }
+    if (!stem && !image) { toast("请输入题干或选择一张图片"); $("inStem").focus(); return; }
     if (opts.length < 2) { toast("至少填写两个选项"); $("inOpts").focus(); return; }
     if (opts.length > 6) { toast("最多 6 个选项"); return; }
     if (ans >= opts.length) { toast("正确答案超出选项范围，请调整"); return; }
     $("btnPublish").disabled = true;
-    api("POST", "/api/questions", { sessionId: S.sessionId, stem: stem, options: opts, answerIndex: ans }).then(function () {
+    api("POST", "/api/questions", { sessionId: S.sessionId, stem: stem, options: opts, answerIndex: ans, image: image }).then(function () {
       $("inStem").value = "";
       $("inOpts").value = "";
-      toast("题目已发布，学生端将自动切到新题");
+      clearImage();
+      toast(image ? "图片题目已发布，学生端将自动切到新题" : "题目已发布，学生端将自动切到新题");
       refreshState();
       $("btnPublish").disabled = false;
     }).catch(function (err) {
@@ -530,7 +691,11 @@
     $("btnRotate").addEventListener("click", onRotate);
     $("btnArchive").addEventListener("click", onArchive);
     $("btnEnd").addEventListener("click", onEnd);
+    $("btnHideJoin").addEventListener("click", function () { setJoinOpen(false); });
+    $("btnShowJoin").addEventListener("click", function () { setJoinOpen(true); });
     $("pubForm").addEventListener("submit", onPublish);
+    $("inImage").addEventListener("change", onImagePick);
+    $("btnClearImage").addEventListener("click", function () { clearImage(); });
     $("revealChk").addEventListener("change", onRevealChange);
     $("dmList").addEventListener("click", onDmListClick);
     $("stuList").addEventListener("click", onStuListClick);

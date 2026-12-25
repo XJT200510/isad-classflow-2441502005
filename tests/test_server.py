@@ -21,6 +21,9 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 import server as srv  # noqa: E402
 
+# 1×1 也可以；这里用一张 320×150 的示例图（data URL）验证配图链路
+PNG_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAACWCAIAAAAg4sZ7AAACZklEQVR42u3TMQ2AMBRF0Y4IKAaqAWOVgye2+mAmTCggYQDSn57kKnh5J5W2SwpaMoEEsCSAJQEsASwpIOApF0kdBrAEsCSAJQEsAQywBLAkgCUBLAEsCWBJAEsAAywBLAlgSQBLAAMsASwJYEkASwBLAlgSwBLAAEsA33XUGjEvEcAASwADLAEMsAAGWAIYYOWytHW0AAYYYIABBhhggAEWwAADDDDAAAMMMMAAAwwwwAALYIABBhhggAEGGGCAH3Vu82gBDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwzwO4AFMMAAAwwwwAADDDDAAhhggAUwwAADDDDAAAMMMMACGGCAAQYYYIABBhhggNV7AAMsgAGWAAZYAhhgAfwBYEkASwJYAlgSwJIAlgAGWAJYEsCSAJYAlgSwJIAlASwBLAlgSQBLAAMsASwJYEkASwBLAljSL4AlRQlgCWBJAEsCWAJYUvddPJ07grx6RBMAAAAASUVORK5CYII="
+
 
 class Client:
     def __init__(self, base):
@@ -163,15 +166,33 @@ class QRServerTest(unittest.TestCase):
         s = self.start()
         st, j = self.join(s["code"])
         token = j["token"]
+        # 配图校验：非图片 data URL / 超限图片一律 400，不产生题目
+        st, badimg = self.c.req("POST", "/api/questions", {
+            "sessionId": s["sessionId"], "stem": "坏图", "options": ["A", "B"], "answerIndex": 0,
+            "image": "data:text/html;base64,PHNjcmlwdD4="
+        })
+        self.assertEqual(st, 400)
+        self.assertEqual(badimg["error"]["code"], "invalid_image")
+        big = "data:image/png;base64," + "A" * (srv.IMAGE_MAX_BYTES * 2)
+        st, bigr = self.c.req("POST", "/api/questions", {
+            "sessionId": s["sessionId"], "stem": "大图", "options": ["A", "B"], "answerIndex": 0,
+            "image": big
+        }, timeout=20)
+        self.assertEqual(st, 400)
+        self.assertEqual(bigr["error"]["code"], "image_too_large")
+        # 正常发布（带配图）
         st, pub = self.c.req("POST", "/api/questions", {
             "sessionId": s["sessionId"], "stem": "3NF 消除什么？",
-            "options": ["重复记录", "传递依赖", "冗余索引"], "answerIndex": 1
+            "options": ["重复记录", "传递依赖", "冗余索引"], "answerIndex": 1,
+            "image": PNG_DATA_URL
         })
         self.assertEqual(st, 200, pub)
         qid = pub["question"]["id"]
+        self.assertEqual(pub["question"]["image"], PNG_DATA_URL)
         st, state = self.c.req("GET", "/api/state?token=" + token)
         self.assertEqual(st, 200)
         self.assertEqual(state["currentQuestion"]["id"], qid)
+        self.assertEqual(state["currentQuestion"]["image"], PNG_DATA_URL)
         self.assertNotIn("answerIndex", state["currentQuestion"])
         self.assertIsNone(state["myAnswer"])
         st, ans = self.c.req("POST", "/api/answers", {"questionId": qid, "choice": 1}, token=token)

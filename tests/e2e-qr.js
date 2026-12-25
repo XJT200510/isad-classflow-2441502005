@@ -11,6 +11,8 @@ const SHOTS = path.join(ROOT, "05-实施成果", "screenshots");
 const BASE = process.env.E2E_BASE || "http://127.0.0.1:8200";
 const EDGE = process.env.EDGE_PATH || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const ROSTER = path.join(ROOT, "tests", "fixtures", "roster-sample.csv");
+// 示例配图（320×150 PNG，base64）
+const PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAUAAAACWCAIAAAAg4sZ7AAACZklEQVR42u3TMQ2AMBRF0Y4IKAaqAWOVgye2+mAmTCggYQDSn57kKnh5J5W2SwpaMoEEsCSAJQEsASwpIOApF0kdBrAEsCSAJQEsAQywBLAkgCUBLAEsCWBJAEsAAywBLAlgSQBLAAMsASwJYEkASwBLAlgSwBLAAEsA33XUGjEvEcAASwADLAEMsAAGWAIYYOWytHW0AAYYYIABBhhggAEWwAADDDDAAAMMMMAAAwwwwAALYIABBhhggAEGGGCAH3Vu82gBDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwwwwAADDDDAAAMMMMAAAwzwO4AFMMAAAwwwwAADDDDAAhhggAUwwAADDDDAAAMMMMACGGCAAQYYYIABBhhggNV7AAMsgAGWAAZYAhhgAfwBYEkASwJYAlgSwJIAlgAGWAJYEsCSAJYAlgSwJIAlASwBLAlgSQBLAAMsASwJYEkASwBLAljSL4AlRQlgCWBJAEsCWAJYUvddPJ07grx6RBMAAAAASUVORK5CYII=";
 
 const results = [];
 function rec(name, ok, detail) {
@@ -65,7 +67,14 @@ async function waitFor(fn, timeout, label) {
   }, 6000, "名单载入");
   rec("导入名单(CSV)成功", true, await A.textContent("#rosterNote"));
 
-  // 发布题目
+  // 题目配图：选择图片 → 自动压缩 → 预览
+  await A.setInputFiles("#inImage", {
+    name: "q-diagram.png", mimeType: "image/png", buffer: Buffer.from(PNG_BASE64, "base64")
+  });
+  await waitFor(async () => (await A.textContent("#imgNote")).indexOf("已就绪") > -1 && await A.isVisible("#imgPreview"), 8000, "配图压缩预览");
+  const imgNote = (await A.textContent("#imgNote")).trim();
+
+  // 发布题目（带配图）
   await A.fill("#inStem", "以下哪一项属于信息系统可行性分析的维度？");
   await A.fill("#inOpts", "界面美观度\n经济可行性\n代码风格\n图标设计");
   await A.selectOption("#inAns", "1");
@@ -74,7 +83,11 @@ async function waitFor(fn, timeout, label) {
     const s = (await A.textContent("#qStem")).trim();
     return s.indexOf("可行性分析") > -1;
   }, 6000, "题目展示");
-  rec("发布题目", true, "题干已显示");
+  const stImg = await A.evaluate(() => {
+    const w = document.getElementById("qImgWrap"), i = document.getElementById("qImage");
+    return { hidden: w.hidden, w: i.naturalWidth, h: i.naturalHeight };
+  });
+  rec("发布题目（含配图）", !stImg.hidden && stImg.w > 0, "大屏配图 " + stImg.w + "x" + stImg.h + " · " + imgNote);
   await A.screenshot({ path: path.join(SHOTS, "qr-01-stage-question.png") });
 
   // ---------- 学生 1（手机视口）：扫码进入 ----------
@@ -111,7 +124,12 @@ async function waitFor(fn, timeout, label) {
   await S.click("#btnJoin");
   await S.waitForSelector("#qView:not([hidden])", { timeout: 8000 });
   const qStem = (await S.textContent("#qStem")).trim();
-  rec("学生加入后看到当前题", qStem.indexOf("可行性分析") > -1, qStem.slice(0, 24));
+  const mImg = await S.evaluate(() => {
+    const w = document.getElementById("qImgWrap"), i = document.getElementById("qImage");
+    return { hidden: w.hidden, w: i.naturalWidth, h: i.naturalHeight };
+  });
+  rec("学生加入后看到当前题（含配图）", qStem.indexOf("可行性分析") > -1 && !mImg.hidden && mImg.w > 0,
+    qStem.slice(0, 20) + " 配图 " + mImg.w + "x" + mImg.h);
   const meLabel = (await S.textContent("#meLabel")).trim();
   rec("学生昵称显示 姓名(学号后4位)", meLabel === "张伟（2001）", meLabel);
   await S.screenshot({ path: path.join(SHOTS, "qr-03-student-question.png") });
@@ -150,10 +168,19 @@ async function waitFor(fn, timeout, label) {
     dmText.slice(0, 48) + " | title=" + dmTitle);
   await A.screenshot({ path: path.join(SHOTS, "qr-05-stage-stats-danmaku.png") });
 
-  // 隐藏弹幕
+  // 隐藏 / 恢复弹幕（管理列表在「弹幕管理」折叠区里；弹幕墙与最新上墙同步移除与恢复）
+  await A.evaluate(() => { const d = document.querySelector(".dm-admin"); if (d) d.open = true; });
   await A.click("#dmList [data-toggle-dm]");
   await waitFor(async () => (await A.textContent("#dmList")).indexOf("恢复") > -1, 5000, "弹幕隐藏");
-  rec("教师隐藏弹幕", true, "");
+  await waitFor(async () => await A.evaluate(() =>
+    document.getElementById("dmFeed").textContent.indexOf("老师，再讲一遍") === -1 &&
+    document.querySelectorAll("#dmLanes .dm-pill").length === 0), 4000, "隐藏后弹幕墙移除");
+  await A.click("#dmList [data-toggle-dm]");
+  await waitFor(async () => await A.evaluate(() =>
+    document.getElementById("dmFeed").textContent.indexOf("老师，再讲一遍") > -1 &&
+    document.querySelectorAll("#dmList [data-toggle-dm]").length === 1 &&
+    document.querySelector("#dmList [data-toggle-dm]").textContent.trim() === "隐藏"), 5000, "弹幕恢复");
+  rec("教师隐藏/恢复弹幕（弹幕墙同步移除与恢复）", true, "");
 
   // 刷新课堂码（确认 + 新码）
   await A.click("#btnRotate");
@@ -195,6 +222,26 @@ async function waitFor(fn, timeout, label) {
   rec("第二名学生加入并作答（50%）", acc2 === "50%", "正确率=" + acc2 + " 加入=" + (await A.textContent("#miniJoined")));
   await A.screenshot({ path: path.join(SHOTS, "qr-06-stage-two-students.png") });
 
+  // 学生 2 发弹幕 → 弹幕墙多条同屏（胶囊飞行 + 最新上墙保留多条 + 管理列表）
+  await S2.fill("#dmInput", "老师我也来了");
+  await S2.click("#btnDm");
+  await waitFor(async () => (await S2.textContent("#sentList")).indexOf("老师我也来了") > -1, 5000, "S2 弹幕发送");
+  await waitFor(async () => (await A.textContent("#dmFeed")).indexOf("老师我也来了") > -1, 6000, "弹幕墙上墙");
+  const wall = await A.evaluate(() => ({
+    pills: Array.from(document.querySelectorAll("#dmLanes .dm-pill")).map(function (el) { return el.textContent; }),
+    feed: document.getElementById("dmFeed").textContent,
+    rows: document.querySelectorAll("#dmList .dm-row").length,
+    emptyHidden: document.getElementById("dmEmpty").hidden
+  }));
+  const wallOk = wall.pills.some(function (t) { return t.indexOf("老师我也来了") > -1; }) &&
+    wall.feed.indexOf("张伟（2001）") > -1 && wall.feed.indexOf("李娜（2002）") > -1 &&
+    wall.feed.indexOf("老师，再讲一遍") > -1 && wall.feed.indexOf("老师我也来了") > -1 &&
+    wall.rows === 2 && wall.emptyHidden === true;
+  rec("弹幕墙多条同屏（胶囊飞行 + 最新上墙 + 管理列表）", wallOk,
+    "pills=" + wall.pills.length + " rows=" + wall.rows + " feed=" + wall.feed.replace(/\s+/g, " ").slice(0, 64));
+  await sleep(650);
+  await A.screenshot({ path: path.join(SHOTS, "qr-10-dm-wall.png") });
+
   // 学生刷新页面可恢复身份（token）
   await S.reload({ waitUntil: "load" });
   await waitFor(async () => {
@@ -207,6 +254,25 @@ async function waitFor(fn, timeout, label) {
     me: document.getElementById("meLabel").textContent.trim()
   }));
   rec("学生刷新后恢复身份与已答状态", stAfter.state.indexOf("已提交") > -1 && stAfter.me === "张伟（2001）", JSON.stringify(stAfter));
+
+  // 课堂码 / 二维码可收起并恢复（教师可关掉，不必一直展示）
+  await A.click("#btnHideJoin");
+  await waitFor(async () => await A.evaluate(() =>
+    document.getElementById("joinPanel").hidden &&
+    !document.getElementById("joinCollapsed").hidden &&
+    document.getElementById("classCode").offsetParent === null), 4000, "收起课堂码面板");
+  const collapsedOk = await A.evaluate(() => {
+    const btn = document.getElementById("btnShowJoin");
+    return !!btn && btn.getBoundingClientRect().width > 80 &&
+      document.getElementById("qrBox").offsetParent === null;
+  });
+  await A.screenshot({ path: path.join(SHOTS, "qr-09-join-collapsed.png") });
+  await A.click("#btnShowJoin");
+  await waitFor(async () => await A.evaluate(() =>
+    !document.getElementById("joinPanel").hidden &&
+    document.getElementById("joinCollapsed").hidden), 4000, "恢复课堂码面板");
+  const codeBack = (await A.textContent("#classCode")).trim();
+  rec("课堂码/二维码可收起并恢复", collapsedOk && codeBack === newCode, "收起后码与二维码均不可见；恢复后 code=" + codeBack);
 
   // 导出归档 zip
   const [dl] = await Promise.all([A.waitForEvent("download", { timeout: 8000 }), A.click("#btnArchive")]);

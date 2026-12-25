@@ -147,7 +147,15 @@
     $("waiting").hidden = true;
     $("endedView").hidden = true;
     $("qView").hidden = false;
-    $("qStem").textContent = q.stem;
+    $("qStem").textContent = q.stem || "";
+    $("qStem").hidden = !q.stem;
+    if (q.image) {
+      $("qImgWrap").hidden = false;
+      $("qImage").src = q.image;
+    } else {
+      $("qImgWrap").hidden = true;
+      $("qImage").removeAttribute("src");
+    }
     var locked = answered != null || M.submitting;
     $("qOptions").innerHTML = (q.options || []).map(function (text, i) {
       var cls = "opt";
@@ -216,7 +224,7 @@
         M.feedback[qid] = { revealed: true, correct: !!res.correct };
         if (typeof res.answerIndex === "number") M.answerKey[qid] = res.answerIndex;
       }
-      renderQuestion(M.q && M.q.id === qid ? M.q : { id: qid, stem: $("qStem").textContent, options: (M.q && M.q.options) || [] }, true);
+      renderQuestion(M.q && M.q.id === qid ? M.q : { id: qid, stem: $("qStem").textContent, options: (M.q && M.q.options) || [], image: (M.q && M.q.image) || "" }, true);
       toast("已提交");
     }).catch(function (err) {
       M.submitting = false;

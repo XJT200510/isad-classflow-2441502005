@@ -19,6 +19,7 @@
 - 课堂码只存哈希；学生 token 只存哈希；学号明文只留在服务端 SQLite。
 """
 import argparse
+import base64
 import datetime
 import hashlib
 import hmac
@@ -39,7 +40,7 @@ import webbrowser
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.7.0"
+VERSION = "1.9.0"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(ROOT, "classroom.db")
 
@@ -52,6 +53,8 @@ SESSION_TTL = 2 * 3600          # 开课有效期 2 小时
 DANMAKU_INTERVAL = 2.0          # 同一学生弹幕最小间隔（秒）
 DANMAKU_MAX_PER_SESSION = 800
 MAX_BODY = 64 * 1024
+QUESTION_BODY_LIMIT = 3 * 1024 * 1024   # 发题可带图片（data URL base64）
+IMAGE_MAX_BYTES = 1200 * 1024           # 图片二进制上限 1.2 MB
 ROSTER_BODY_LIMIT = 512 * 1024
 SSE_HEARTBEAT = 12.0
 
@@ -87,6 +90,7 @@ CREATE TABLE IF NOT EXISTS questions(
   stem TEXT NOT NULL,
   options_json TEXT NOT NULL,
   answer_index INTEGER NOT NULL,
+  image_data TEXT NOT NULL DEFAULT '',
   created_at REAL NOT NULL
 );
 
@@ -172,6 +176,25 @@ def clean_room(v):
     if not ROOM_RE.match(room):
         raise ApiError(400, "invalid_room", "课堂号只能包含字母、数字、下划线和短横线（1–24 位）")
     return room
+
+
+def clean_image(raw):
+    """校验并发规范化题目配图（data URL）。空值返回 ''。"""
+    if raw is None or raw == "":
+        return ""
+    if not isinstance(raw, str):
+        raise ApiError(400, "invalid_image", "图片格式不正确")
+    m = re.match(r"^data:image/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$", raw.strip())
+    if not m:
+        raise ApiError(400, "invalid_image", "只支持 PNG / JPG / WebP / GIF 图片")
+    try:
+        blob = base64.b64decode(re.sub(r"\s+", "", m.group(2)), validate=False)
+    except Exception:
+        raise ApiError(400, "invalid_image", "图片数据损坏，请重新选择")
+    if len(blob) > IMAGE_MAX_BYTES:
+        raise ApiError(400, "image_too_large", "图片过大（需 ≤ 1.2 MB，请压缩后重试）")
+    mime = "jpeg" if m.group(1) == "jpg" else m.group(1)
+    return "data:image/%s;base64,%s" % (mime, base64.b64encode(blob).decode("ascii"))
 
 
 def get_lan_ips():
@@ -310,9 +333,16 @@ class ClassroomApp:
             try:
                 conn.execute("PRAGMA journal_mode=WAL")
                 conn.executescript(SCHEMA)
+                self._migrate(conn)
                 conn.commit()
             finally:
                 conn.close()
+
+    def _migrate(self, conn):
+        """兼容旧库：补齐后加的列（v1.9 起 questions.image_data）。"""
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(questions)").fetchall()}
+        if "image_data" not in cols:
+            conn.execute("ALTER TABLE questions ADD COLUMN image_data TEXT NOT NULL DEFAULT ''")
 
     def qone(self, sql, args=()):
         with self.lock:
@@ -620,6 +650,7 @@ class ClassroomApp:
             "id": q["id"],
             "stem": q["stem"],
             "options": json.loads(q["options_json"]),
+            "image": q["image_data"] or "",
             "createdAt": q["created_at"],
         }
 
@@ -640,8 +671,9 @@ class ClassroomApp:
     def publish_question(self, sid, payload):
         row = self._ensure_active(self._session_row(sid))
         stem = str(payload.get("stem") or "").strip()
-        if not stem:
-            raise ApiError(400, "invalid_stem", "请输入题干")
+        image = clean_image(payload.get("image"))
+        if not stem and not image:
+            raise ApiError(400, "invalid_stem", "请输入题干或上传一张图片")
         if len(stem) > 500:
             raise ApiError(400, "invalid_stem", "题干过长（最多 500 字）")
         raw_opts = payload.get("options")
@@ -663,8 +695,8 @@ class ClassroomApp:
             conn = self.connect()
             try:
                 cur = conn.execute(
-                    "INSERT INTO questions(session_id, stem, options_json, answer_index, created_at) VALUES(?,?,?,?,?)",
-                    (row["id"], stem, json.dumps(options, ensure_ascii=False), answer_index, now),
+                    "INSERT INTO questions(session_id, stem, options_json, answer_index, image_data, created_at) VALUES(?,?,?,?,?,?)",
+                    (row["id"], stem, json.dumps(options, ensure_ascii=False), answer_index, image, now),
                 )
                 conn.commit()
                 qid = cur.lastrowid
@@ -858,7 +890,8 @@ class ClassroomApp:
             "room": row["room"],
             "questions": [
                 {"id": q["id"], "stem": q["stem"], "options": json.loads(q["options_json"]),
-                 "answerIndex": q["answer_index"], "createdAt": iso(q["created_at"])}
+                 "answerIndex": q["answer_index"], "hasImage": bool(q["image_data"]),
+                 "createdAt": iso(q["created_at"])}
                 for q in qs
             ],
         }
@@ -1181,7 +1214,12 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path or "/"
         try:
-            limit = ROSTER_BODY_LIMIT if path == "/api/roster" else MAX_BODY
+            if path == "/api/roster":
+                limit = ROSTER_BODY_LIMIT
+            elif path == "/api/questions":
+                limit = QUESTION_BODY_LIMIT
+            else:
+                limit = MAX_BODY
             body = self._read_json(limit)
             if path == "/api/session/start":
                 self._require_teacher()

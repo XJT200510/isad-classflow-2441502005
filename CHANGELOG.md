@@ -18,8 +18,41 @@
 | `python demo_launcher.py --selftest` | 1.3.2 → 1.7.1 | 语法 6 项（`py_compile` 2 个 Python + `node --check` 5 个 JS）+ 53 条 JS 单测 + 10 项后端单测全部通过 |
 | `tests/e2e-run.js` | 1.7.1 | 21 PASS / 0 FAIL / 1 SKIP（复跑一致） |
 | `tests/e2e-qr.js` | 1.7.1 | 22 PASS / 0 FAIL（复跑一致） |
+| `tests/e2e-qr.js` | 1.8.0 | **24 PASS / 0 FAIL**（新增：弹幕墙多条同屏、课堂码面板收起/恢复） |
+| `python tests/test_server.py` | 1.9.0 | 10 项通过（含题目配图校验与回传） |
+| `tests/e2e-qr.js` | 1.9.0 | **24 PASS / 0 FAIL**（发题含配图：自动压缩预览、大屏与手机均显示 320×150） |
 
 > 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
+
+## [1.9.0] - 2026-12-25
+
+### 新增（题目配图：老师在大屏直接发图片）
+- **后端 `server.py`**：`questions` 表新增 `image_data`（`_migrate` 启动时给旧库自动 `ALTER TABLE` 补列）；`clean_image()` 只接受 PNG / JPG / WebP / GIF 的 data URL，解码后 ≤ 1.2 MB，非法 400 `invalid_image`、超限 400 `image_too_large`；`POST /api/questions` 支持 `image`，题干可留空（题干或图片至少其一）；该接口请求体上限 3 MB；学生/教师题目视图与 SSE 均带 `image`；归档 `questions.json` 增加 `hasImage`（不把 base64 塞进 zip）；`VERSION` 1.8.0 → 1.9.0
+- **教师大屏**（`stage.html` / `stage.js` / `qr-stage.css`）：发布题目表单新增「选择图片」→ 前端 canvas 自动压缩（最长边 ≤ 1200px、JPEG 0.86→0.46、≤ 1.5M 字符，仍超限再缩 0.7 倍）→ 缩略图预览 + 「移除图片」；当前题目卡片显示配图（`#qImgWrap` / `#qImage`）；题干可只发图片
+- **学生手机端**（`s.html` / `s.js` / `qr-student.css`）：题目卡片在题干与选项之间显示配图
+- **测试**：`tests/test_server.py` 第 4 项补配图校验（非图片 data URL、超限、带图发布回传一致）；`tests/e2e-qr.js` 改为上传 320×150 PNG → 自动压缩预览 → 发布 → 断言大屏与手机 `#qImage` 均显示（naturalWidth=320），仍 **24 PASS / 0 FAIL**；刷新截图 `qr-01-stage-question.png`、`qr-03-student-question.png`
+
+### 文档
+- `06-测试报告.md` §6（#4 / #5 / #9 断言口径）、`07-部署交付.md` §5 / §5.0b、`SUBMISSION.md`、`DEMO-CHECKLIST.md` §5.6、`README.md` 方式 D、`05-实施成果/README.md`、`03-总体设计.md` §5、`04-详细设计.md` §5.1 / §5.3 同步
+
+### 验证
+- `python tests/test_server.py`：10/10 通过；`tests/e2e-qr.js`：24 PASS / 0 FAIL；`python demo_launcher.py --selftest` 全过
+
+## [1.8.0] - 2026-12-25
+
+### 新增（教师大屏交互完善：课堂码可收起 + 弹幕墙保留旧设计）
+- **课堂码 / 二维码可收起**（`stage.html` / `stage.js` / `qr-stage.css`）：左栏新增「收起二维码」按钮，收起后隐藏课堂码、二维码与地址下拉，只保留「显示课堂码 / 二维码」按钮（虚线卡片 + 提示）；新开课/恢复会话默认展开；收起只隐藏展示，不影响已加入学生，要禁止旧码加入仍用顶栏「刷新课堂码」
+- **弹幕墙沿用 v1.5 课堂大屏设计**（`stage.html` / `stage.js` / `qr-stage.css`）：右栏由单列列表改为**弹幕墙**——5 条泳道胶囊从右向左飞过（彩色头像 + 昵称 + 内容，按文本长度调速，泳道调度避让），底部「最新上墙」保留最近 2 条可见弹幕；隐藏的弹幕同步从泳道与上墙条移除，恢复后重新上墙；原隐藏/恢复列表折叠为「弹幕管理（隐藏 / 恢复）」；多条弹幕分泳道同屏，不再是一条接一条的列表
+- `server.py`：`VERSION` 1.7.0 → 1.8.0（`/health` 与启动横幅）
+- `tests/e2e-qr.js`：新增第 23 条「弹幕墙多条同屏（胶囊飞行 + 最新上墙 + 管理列表）」、第 24 条「课堂码/二维码可收起并恢复」；隐藏用例改为隐藏 + 恢复并校验弹幕墙同步；截图新增 `qr-09-join-collapsed.png`、`qr-10-dm-wall.png`
+
+### 文档
+- `06-测试报告.md` §6：用例 22 → **24** 条（新增 23/24，更新 14/15 断言口径），截图范围 `qr-00 ~ qr-10`
+- `07-部署交付.md` §5/§5.0b、`SUBMISSION.md`、`DEMO-CHECKLIST.md` §3/§5.6、`05-实施成果/README.md`、`README.md` 方式 D、`docs/qr-classroom-plan.md` §13、`03-总体设计.md` §5、`04-详细设计.md` §5.3 同步
+
+### 验证
+- `tests/e2e-qr.js`：**24 PASS / 0 FAIL**（含弹幕墙 pills=2、隐藏后移除、恢复后上墙、收起/展开课堂码）
+- `tests/test_server.py` 10 项通过；`node --check stage.js` 通过
 
 ## [1.7.1] - 2026-12-25
 

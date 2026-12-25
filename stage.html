@@ -44,17 +44,28 @@
   <!-- 上课中 -->
   <main id="liveView" class="live-grid" hidden>
     <section class="card col left">
-      <div class="code-box">
-        <div class="label">课堂码</div>
-        <div class="code" id="classCode">------</div>
-        <div class="hint">学生扫码，或在手机输入此码</div>
+      <div id="joinPanel">
+        <div class="join-head">
+          <span class="hint">学生扫码或输入课堂码加入</span>
+          <button type="button" class="btn ghost mini" id="btnHideJoin" title="收起后不再显示课堂码与二维码；已加入的学生不受影响">收起二维码</button>
+        </div>
+        <div class="code-box">
+          <div class="label">课堂码</div>
+          <div class="code" id="classCode">------</div>
+          <div class="hint">学生扫码，或在手机输入此码</div>
+        </div>
+        <div class="qr-box" id="qrBox" aria-label="课堂二维码"></div>
+        <div class="join-url" id="joinUrl"></div>
+        <label class="field tight">
+          <span>二维码使用的网络地址</span>
+          <select id="ipSelect"></select>
+        </label>
       </div>
-      <div class="qr-box" id="qrBox" aria-label="课堂二维码"></div>
-      <div class="join-url" id="joinUrl"></div>
-      <label class="field tight">
-        <span>二维码使用的网络地址</span>
-        <select id="ipSelect"></select>
-      </label>
+      <div id="joinCollapsed" class="join-collapsed" hidden>
+        <div class="label">课堂码 / 二维码已收起</div>
+        <div class="hint">已加入的学生不受影响；需要让新同学扫码时点下方按钮。若要禁止旧码继续加入，请点顶栏「刷新课堂码」。</div>
+        <button type="button" class="btn primary" id="btnShowJoin">显示课堂码 / 二维码</button>
+      </div>
       <div class="mini-stats">
         <div><b id="miniOnline">0</b><span>在线</span></div>
         <div><b id="miniJoined">0</b><span>已加入</span></div>
@@ -75,6 +86,7 @@
       <div id="noQuestion" class="empty">还没有发布题目，在下方「发布题目」发出第一题。</div>
       <div id="qCard" hidden>
         <div class="q-stem" id="qStem"></div>
+        <div id="qImgWrap" class="q-img-wrap" hidden><img id="qImage" alt="题目配图"></div>
         <div class="q-opts" id="qOpts"></div>
         <div class="kpis">
           <div><span>作答</span><b id="kpiTotal">0</b></div>
@@ -85,7 +97,18 @@
 
       <form id="pubForm" class="pub" autocomplete="off">
         <h3>发布题目</h3>
-        <label class="field"><span>题干</span><textarea id="inStem" rows="2" maxlength="500" placeholder="例如：需求分析阶段的核心产出是什么？"></textarea></label>
+        <label class="field"><span>题干（可只发图片）</span><textarea id="inStem" rows="2" maxlength="500" placeholder="例如：需求分析阶段的核心产出是什么？"></textarea></label>
+        <div class="field">
+          <span>题目配图（可选：PNG / JPG / WebP / GIF，自动压缩到 ≤ 1200px、≤ 1.2 MB）</span>
+          <div class="pub-img-row">
+            <label class="btn ghost mini file-btn">选择图片<input id="inImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
+            <span class="hint" id="imgNote"></span>
+          </div>
+          <div id="imgPreview" class="pub-img-preview" hidden>
+            <img id="imgPreviewEl" alt="题目配图预览">
+            <button type="button" class="btn ghost mini" id="btnClearImage">移除图片</button>
+          </div>
+        </div>
         <label class="field"><span>选项（每行一个，2–6 行）</span><textarea id="inOpts" rows="4" placeholder="需求规格说明书&#10;项目计划&#10;测试报告&#10;用户手册"></textarea></label>
         <div class="pub-row">
           <label class="field tight"><span>正确答案</span>
@@ -100,12 +123,20 @@
 
     <section class="card col right">
       <div class="sec-head">
-        <h2>弹幕</h2>
+        <h2>弹幕墙</h2>
         <span class="hint" id="dmCount"></span>
       </div>
-      <div id="dmList" class="dm-list"><div class="empty small">暂无弹幕</div></div>
+      <div class="dm-wall" id="dmWall" aria-label="弹幕墙">
+        <div class="dm-empty" id="dmEmpty">弹幕上墙后会在这里飞过，下方保留最新几条。</div>
+        <div class="dm-lanes" id="dmLanes" aria-hidden="true"></div>
+        <div class="dm-feed" id="dmFeed"><span class="dm-feed-empty">弹幕将在这里实时上墙…</span></div>
+      </div>
+      <details class="dm-admin">
+        <summary>弹幕管理（隐藏 / 恢复）</summary>
+        <div id="dmList" class="dm-list"><div class="empty small">暂无弹幕</div></div>
+      </details>
 
-      <div class="sec-head" style="margin-top:16px">
+      <div class="sec-head" style="margin-top:14px">
         <h2>学生</h2>
         <span class="hint" id="stuCount"></span>
       </div>
