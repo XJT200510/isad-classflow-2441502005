@@ -233,7 +233,9 @@ async function waitFor(fn, timeout, label) {
     rows: document.querySelectorAll("#dmList .dm-row").length,
     emptyHidden: document.getElementById("dmEmpty").hidden
   }));
-  const wallOk = wall.pills.some(function (t) { return t.indexOf("老师我也来了") > -1; }) &&
+  const wallOk = wall.pills.length === 2 &&
+    wall.pills.some(function (t) { return t.indexOf("老师我也来了") > -1; }) &&
+    wall.pills.some(function (t) { return t.indexOf("老师，再讲一遍") > -1; }) &&
     wall.feed.indexOf("张伟（2001）") > -1 && wall.feed.indexOf("李娜（2002）") > -1 &&
     wall.feed.indexOf("老师，再讲一遍") > -1 && wall.feed.indexOf("老师我也来了") > -1 &&
     wall.rows === 2 && wall.emptyHidden === true;

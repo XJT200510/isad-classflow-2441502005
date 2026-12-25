@@ -19,9 +19,7 @@
     pollTimer: null,
     refreshTimer: null,
     lastLanJson: "",
-    dmSeen: {},
-    dmPills: {},
-    dmLaneFree: [0, 0, 0, 0, 0],
+    dmSig: "",
     pendingImage: ""
   };
 
@@ -63,39 +61,25 @@
     var s = String(name || "?").trim();
     return s ? s.charAt(0) : "?";
   }
-  function removeDmPill(id) {
-    var el = S.dmPills[id];
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-    delete S.dmPills[id];
-  }
-  function spawnDmPill(d, delay) {
-    if (S.dmPills[d.id]) return;
+  var DM_LANES = 5;
+  /* 弹幕墙：把最近可见弹幕铺到 5 条泳道并循环滚动（负延迟让每条一上屏就可见，不会播完消失） */
+  function renderDmWall(vis) {
     var lanesEl = $("dmLanes");
     if (!lanesEl) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var now = Date.now();
-    var lane = 0;
-    for (var i = 1; i < S.dmLaneFree.length; i++) {
-      if (S.dmLaneFree[i] < S.dmLaneFree[lane]) lane = i;
-    }
-    var text = String(d.content || "");
-    var dur = 5.6 + Math.min(3.2, text.length * 0.1);
-    S.dmLaneFree[lane] = now + (delay || 0) + dur * 560;
-    var pill = document.createElement("div");
-    pill.className = "dm-pill";
-    pill.style.top = (lane * 20 + 2) + "%";
-    pill.style.setProperty("--c", dmColor(d.displayName));
-    pill.style.animationDuration = dur + "s";
-    if (delay) pill.style.animationDelay = delay + "ms";
-    pill.innerHTML = '<i class="dm-ava">' + esc(initialOf(d.displayName)) + "</i>" +
-      '<b class="dm-nick">' + esc(d.displayName) + "</b>" +
-      '<span class="dm-msg">' + esc(text) + "</span>";
-    pill.addEventListener("animationend", function () {
-      if (pill.parentNode) pill.parentNode.removeChild(pill);
-      if (S.dmPills[d.id] === pill) delete S.dmPills[d.id];
-    });
-    lanesEl.appendChild(pill);
-    S.dmPills[d.id] = pill;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { lanesEl.innerHTML = ""; return; }
+    var items = (vis || []).slice(-10);
+    var n = items.length;
+    lanesEl.innerHTML = items.map(function (d, i) {
+      var lane = n === 1 ? 2 : (n >= DM_LANES ? (i % DM_LANES) : Math.floor(i * DM_LANES / n));
+      var text = String(d.content || "");
+      var dur = 11 + Math.min(4, text.length * 0.12);
+      var phase = 0.08 + 0.5 * (n > 1 ? i / (n - 1) : 0.4);
+      return '<div class="dm-pill" style="top:' + (lane * 20 + 2) + "%;--c:" + dmColor(d.displayName) +
+        ";animation-duration:" + dur.toFixed(1) + "s;animation-delay:-" + (dur * phase).toFixed(1) + 's">' +
+        '<i class="dm-ava">' + esc(initialOf(d.displayName)) + "</i>" +
+        '<b class="dm-nick">' + esc(d.displayName) + "</b>" +
+        '<span class="dm-msg">' + esc(text) + "</span></div>";
+    }).join("");
   }
   function api(method, path, body) {
     var opt = { method: method, cache: "no-store", headers: {} };
@@ -250,9 +234,7 @@
     $("startHint").textContent = msg || "";
     $("btnStart").disabled = false;
     setJoinOpen(true);
-    S.dmSeen = {};
-    S.dmPills = {};
-    S.dmLaneFree = [0, 0, 0, 0, 0];
+    S.dmSig = "";
     if ($("dmLanes")) $("dmLanes").innerHTML = "";
     S.sessionId = null;
     S.code = null;
@@ -376,20 +358,15 @@
     var visibleDms = dms.filter(function (d) { return d.visible !== false; });
     $("dmCount").textContent = dms.length ? "共 " + dms.length + " 条" : "";
 
-    // 弹幕墙：新弹幕生成胶囊飞过；被隐藏的移除；首次加载补播最近几条（最多 8 条）
-    var fresh = [];
-    dms.forEach(function (d) {
-      if (d.visible === false) {
-        if (S.dmSeen[d.id]) { S.dmSeen[d.id] = false; removeDmPill(d.id); }
-        return;
-      }
-      if (!S.dmSeen[d.id]) { S.dmSeen[d.id] = true; fresh.push(d); }
-    });
-    if (fresh.length > 8) fresh = fresh.slice(-8);
-    fresh.forEach(function (d, i) { spawnDmPill(d, i === 0 ? 0 : i * 260); });
-
+    // 弹幕墙：可见弹幕最多 10 条铺在 5 条泳道循环滚动；只在可见集合变化时重建（不打断滚动）
+    var wallDms = visibleDms.slice(-10);
+    var sig = wallDms.map(function (d) { return d.id; }).join(",") + "|" + dms.length;
+    if (sig !== S.dmSig) {
+      S.dmSig = sig;
+      renderDmWall(wallDms);
+    }
     $("dmEmpty").hidden = visibleDms.length > 0;
-    var feedDms = visibleDms.slice(-2);
+    var feedDms = visibleDms.slice(-4);
     $("dmFeed").innerHTML = feedDms.length ? feedDms.map(function (d) {
       return '<span class="dm-feed-item" style="--c:' + dmColor(d.displayName) + '"><b>' + esc(d.displayName) + "</b>" + esc(d.content) + "</span>";
     }).join("") : '<span class="dm-feed-empty">弹幕将在这里实时上墙…</span>';
