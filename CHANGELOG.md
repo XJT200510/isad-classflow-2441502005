@@ -25,6 +25,14 @@
 
 > 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
 
+## [1.9.2] - 2026-12-25
+
+### 修复（网页版/GitHub Pages：学生端与教师端不连通）
+- **原因**：云端 SDK 的 CORS 白名单只放行 `localhost`；在 `https://xjt200510.github.io/.../demo.html`（或局域网 IP）打开时，`cf_questions` / `cf_danmaku` 等请求被浏览器 CORS 拦截（`Failed to fetch`），师生两端都读写不到数据 → 表现为「不连通」；且仓库不分发 SDK，Pages 上本地路径 404 后回退 CDN 也会慢
+- **修复**（`demo.html`）：按 `location.hostname` 判断——仅 `localhost` / `127.x` / `::1` 走真实云端 `classflow-cloud.js`；**GitHub Pages、局域网 IP、`file://` 等非本机来源自动加载 `tests/mock-cloud.js`**（浏览器本地 mock，同源 `localStorage` 共享），并在页面上方显示提示条说明「同浏览器双窗口互通、不跨设备、不写线上」；支持 `?mock=1` 强制 mock 便于本机验证
+- **验证**（本机 `demo.html?mock=1&fresh=1`，同浏览器两个标签页）：教师登录大屏发题 → 学生答题面板收到新题并点选提交「已提交答案 A」→ 教师大屏收到学生弹幕；控制台 0 报错
+- 文档：`README.md` 方式 C、`07-部署交付.md` §1.1、`DEMO-CHECKLIST.md` §5.5 同步说明
+
 ## [1.9.1] - 2026-12-25
 
 ### 修复（云端/mock：学生从「课堂」弹窗进大屏后看不到作答按钮，无法答题）

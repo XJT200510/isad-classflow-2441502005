@@ -29,12 +29,14 @@ python -m http.server 8000            # 或：python demo_launcher.py --mode moc
 
 > **这些是本机地址（`localhost` / `127.0.0.1`），不是在互联网上公开的链接**：必须先在演示机上运行 `start-demo.bat`（或 `python -m http.server 8000`）后才能打开；在 GitHub 页面上直接点击打不开是正常的。
 
-**方式 C：在线浏览（GitHub Pages）**——仓库已开启 Pages（根目录 `.nojekyll`），可在线打开页面与数字教材：
+**方式 C：在线版（GitHub Pages）**——仓库已开启 Pages（根目录 `.nojekyll`），可在线打开页面与数字教材：
 
 - 演示台页面：`https://xjt200510.github.io/isad-classflow-2441502005/demo.html`
+- 测试台（本地 mock）：`https://xjt200510.github.io/isad-classflow-2441502005/tests/harness.html?fresh=1`
 - 数字教材：`https://xjt200510.github.io/isad-classflow-2441502005/`
 
-> **已知限制（实测，勿当跨设备方案）**：云端 SDK 的 CORS 白名单只放行 `localhost` 来源，`OPTIONS` 预检对 `https://xjt200510.github.io` 与 `http://<局域网IP>` 均返回 **403**（见 `docs/qr-classroom-plan.md` §跨设备连接方案）；且 SDK 不在本仓库分发。因此 Pages 上只适合**浏览页面与数字教材**（名单导入等纯本地交互可用），发题/答题/弹幕等云端互动会报 `Failed to fetch`。**两台电脑/手机跨设备请用方式 D（手机扫码课堂）**：教师电脑跑 `server.py`，学生用同一 Wi-Fi 扫二维码即可。
+> **在线版模式说明（实测）**：云端 SDK 的 CORS 白名单只放行 `localhost`，`https://xjt200510.github.io` 与 `http://<局域网IP>` 来源的云端请求会被浏览器拦截（`Failed to fetch`）。因此 `demo.html` 在**非本机地址**打开时会**自动切换到浏览器本地 mock 云端**并在页面上方提示：**同一浏览器里的两个窗口**（一个教师端、一个学生端，课堂号填同一个）可以正常互通（发题 / 答题 / 弹幕 / 统计，数据只存本机浏览器、不写线上，刷新后需重新登录）。
+> **两台电脑 / 手机跨设备**仍请用**方式 D（手机扫码课堂）**：教师电脑跑 `server.py`，学生用同一 Wi-Fi 扫二维码即可；本机 `http://localhost:8000/demo.html` 仍走真实云端（只读/测试课堂号）。
 
 **方式 D：手机扫码课堂（v1.7.0，校园网 / 热点）**——教师在电脑开大屏、学生用手机扫码答题发弹幕（不装 App、不依赖外网）：
 

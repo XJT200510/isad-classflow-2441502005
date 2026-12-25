@@ -47,6 +47,12 @@
       </ol>
     </div>
 
+    <div id="pagesNotice" class="demo-card" hidden style="border-color:#f0b65a;background:#fff8e8">
+      <b>当前是网页在线版 / 非本机地址：已自动切换为浏览器本地模拟云端</b>
+      云端接口只允许本机 <code>localhost</code> 调用（GitHub Pages 等来源会被 CORS 拦截），所以这里改用本地 mock：<b>同一浏览器里的两个窗口</b>（一个教师端、一个学生端，课堂号填同一个）可以互通，数据只存在本机浏览器、不写线上；刷新页面后需重新登录。<br>
+      需要<b>跨电脑 / 手机</b>互联时，请在本机运行 <code>start-demo.bat</code> 选 <code>5</code>（手机扫码课堂，同一 Wi-Fi 扫码即可），详见仓库 <code>README.md</code> 方式 D。
+    </div>
+
     <div class="demo-tip">
       提示：本页不含教材正文，因此不会加载 <code>images/</code> 下的插图；ClassFlow 功能不受影响。<br>
       如需查看完整教材，请打开 <a href="html教材/index.html">html教材/index.html</a>。
@@ -54,7 +60,21 @@
   </div>
 
   <script src="app.js"></script>
-  <script src="classflow-cloud.js"></script>
+  <script>
+    /* 云端 CORS 只放行本机 localhost；在 GitHub Pages / 局域网 IP / file:// 打开时自动改用本地 mock 云端，
+       保证「网页版」同浏览器双窗口仍可互通（不跨电脑）；跨设备请用 server.py 手机扫码课堂。可用 ?mock=1 强制 mock。 */
+    (function(){
+      var host = location.hostname || "";
+      var local = host === "" || /^(localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)$/i.test(host);
+      var forceMock = /[?&]mock=1(&|$)/.test(location.search || "");
+      var useMock = forceMock || !local;
+      if(useMock){
+        var n = document.getElementById("pagesNotice");
+        if(n) n.hidden = false;
+      }
+      document.write('<script src="' + (useMock ? "tests/mock-cloud.js" : "classflow-cloud.js") + '"><\/script>');
+    })();
+  </script>
   <script src="classflow.js"></script>
 </body>
 </html>
