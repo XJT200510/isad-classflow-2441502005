@@ -557,6 +557,7 @@
       else if(a === "liveBack") openTeacherPanel(liveIdentity());
       else if(a === "stage") openDanmakuStage();
       else if(a === "classStage") openDanmakuStage();
+      else if(a === "classAnswer"){ closeModal(); var sidAns = liveIdentity(); if(sidAns) openStudentPanel(sidAns); }
       else if(a === "classDesk") openTeacherPanel(liveIdentity());
       else if(a === "logout"){ cloud().clearIdentity(); stopLiveSync(); closeModal(); toast("已退出课堂"); }
       else if(a === "demoSeed"){
@@ -930,10 +931,14 @@
     var body =
       '<div class="cf-live-head"><span class="cf-badge' + (isT ? " teacher" : "") + '">' + (isT ? "教师" : "学生") + '</span> 课堂 ' +
         esc(id.room || cloud().config.defaultRoom) + ' · ' + esc(id.nickname) + '</div>' +
-      '<p class="cf-sub">已登录课堂。点工具条「互动」直接进入课堂大屏；教师可在「教师工作台」发布题目、管理弹幕与归档。</p>' +
+      '<p class="cf-sub">' + (isT
+        ? '已登录课堂。点工具条「互动」直接进入课堂大屏；教师可在「教师工作台」发布题目、管理弹幕与归档。'
+        : '已登录课堂。点「进入答题面板」（或工具条「互动」）看题作答、发弹幕；课堂大屏由教师投屏使用。') + '</p>' +
       '<div class="cf-class-actions">' +
-        '<button type="button" class="cf-btn" data-cf-modal="classStage">进入课堂大屏</button>' +
-        (isT ? '<button type="button" class="cf-btn ghost" data-cf-modal="classDesk">教师工作台</button>' : '') +
+        (isT
+          ? '<button type="button" class="cf-btn" data-cf-modal="classStage">进入课堂大屏</button>' +
+            '<button type="button" class="cf-btn ghost" data-cf-modal="classDesk">教师工作台</button>'
+          : '<button type="button" class="cf-btn" data-cf-modal="classAnswer">进入答题面板</button>') +
         '<button type="button" class="cf-btn ghost" data-cf-modal="liveSwitch">切换身份 / 重新登录</button>' +
         '<button type="button" class="cf-btn danger" data-cf-modal="logout">退出课堂</button>' +
       '</div>';
@@ -1654,6 +1659,15 @@
   /* ---------------- 课堂大屏（题目 + 实时统计 + 弹幕 一体化） ---------------- */
   function openDanmakuStage(){
     if(byId("cfStage")) return;
+    /* 课堂大屏是教师投屏视图（只有题目与弹幕墙，没有作答按钮）；
+       学生误入时直接打开答题面板，避免「看不到作答选项」 */
+    var curId = liveIdentity();
+    if(curId && curId.role !== "teacher"){
+      if(state.modal && !state.modal.hidden) closeModal();
+      openStudentPanel(curId);
+      toast("已为你打开答题面板（课堂大屏供教师投屏）");
+      return;
+    }
     if(state.modal && !state.modal.hidden) closeModal();
     var id = liveIdentity();
     var room = (id && id.room) || (cloud() && cloud().config.defaultRoom) || "ISAD";

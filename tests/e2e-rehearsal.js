@@ -83,6 +83,17 @@ async function waitFor(fn, timeout, label) {
   await B.fill("#cfLiveName", "王五");
   await B.click('[data-cf-modal="liveEnter"]');
   await B.waitForSelector(".cf-modal-body", { state: "visible" });
+  // 回归（12-25）：学生「课堂」弹窗只提供「进入答题面板」，不再出现「进入课堂大屏」（大屏没有作答按钮）
+  await B.click("#cfModal .cf-modal-close");
+  await openTools(B);
+  await B.click('#cfDock [data-cf="class"]');
+  await B.waitForSelector(".cf-class-actions");
+  const stuBtns = await B.$$eval(".cf-class-actions button", (els) => els.map((e) => e.textContent.trim()));
+  if (stuBtns.indexOf("进入课堂大屏") > -1 || stuBtns.indexOf("进入答题面板") === -1) {
+    throw new Error("学生「课堂」弹窗入口异常: " + stuBtns.join(" / "));
+  }
+  await B.click('.cf-class-actions [data-cf-modal="classAnswer"]');
+  await B.waitForSelector("#cfLiveQuestion", { timeout: 6000 });
   // 教师点「互动」→ 课堂大屏 → 顶栏「教师工作台」
   await openTools(A);
   await A.click('#cfDock [data-cf="live"]');

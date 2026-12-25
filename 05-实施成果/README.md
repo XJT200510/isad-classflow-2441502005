@@ -40,7 +40,7 @@
 | `classflow-cloud.js` | `fetchQuestionAnswer()`（新增） | 教师专用取标准答案与选项，避免 `fetchQuestions` 泄露答案 | FR-07 |
 | `classflow.js` | `openDanmakuStage()` / `renderStageQ()` / `refreshStageQ()` / `loadStageQuestions()` / `stageShoot()` / `closeDanmakuStage()`（新增，v1.5） | **课堂大屏（题目 + 实时统计 + 弹幕 同屏）**：左侧当前题目与选项实时柱状条（作答 / 正确率 / 完成率 KPI，`‹ ›` 或 `← →` 切题，每 2 秒刷新）；右侧 8 泳道（≤700px 4 泳道）弹幕胶囊 + 最新上墙 + 发送框（`sendDanmaku` 写云端后增量拉取去重）；顶栏 LIVE / 计数 / 暂停 / 清屏 / 退出（F / Esc）；无身份显示空状态不编造演示数据 | FR-12（呈现层） |
 | `classflow.js` | `pickLane()` / `avatarColor()` / `initialOf()` | 大屏泳道调度与头像取色工具；**页面飘屏 `shoot()` 与工具条「弹幕」入口已移除（v1.5.1）**，弹幕仅在课堂大屏 / 管理台 / 学生端列表呈现 | — |
-| `classflow.js` | `openClassHome()` / `openLiveEntry()` / `initDock()`（v1.6 导航重构） | 工具条 5 项（名单/课堂/互动/练习/上传）：「课堂」= 登录与身份弹窗（进入课堂大屏 / 教师工作台 / 切换身份 / 退出课堂）；「互动」= 已登录教师直接进课堂大屏、学生进学生端面板；教师登录后直接进入大屏 | — |
+| `classflow.js` | `openClassHome()` / `openLiveEntry()` / `initDock()`（v1.6 导航重构；v1.9.1 学生入口修正） | 工具条 5 项（名单/课堂/互动/练习/上传）：「课堂」= 登录与身份弹窗——**教师**显示「进入课堂大屏 / 教师工作台」，**学生**只显示「进入答题面板」；`openDanmakuStage()` 对学生误入直接转答题面板（BUG-007）；「互动」= 已登录教师直接进课堂大屏、学生进学生端面板 | — |
 | `classflow.js` | `openDanmakuStage()` 内 `#cfStagePublish` 表单（v1.6） | **大屏直接发布题目**：顶栏「＋ 发布题目」展开左栏底部表单（题干 / 选项 / 正确答案），`publishQuestion` 成功后自动切到新题；表单独立于每 2 秒重绘的题目区 | FR-12 |
 | `classflow.js` | `openTeacherPanel()` / `refreshTeacherList()` | 弹幕管理卡片化（头像 / HH:MM / 隐藏 / 已隐藏降权）+ 计数与 全部·可见·已隐藏 筛选；大屏顶栏与「课堂」弹窗提供「教师工作台」入口 | FR-12 |
 | `classflow.js` | `openStudentPanel()` / `sendLive()` / `showIncomingQuestion()` | 发送区加字数计数与快捷弹幕 chips、已发送气泡；答题选项卡片化（字母徽章） | — |
