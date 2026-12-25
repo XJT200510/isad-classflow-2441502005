@@ -12,10 +12,29 @@
 | `node tests/teacher-code.test.js` | 1.1.0 → 1.3.2 | 11 通过 / 0 失败 |
 | `tests/e2e-run.js`（Playwright + Edge） | 1.3.1 → 1.3.2 | 21 PASS / 0 FAIL / 1 SKIP（23 条用例） |
 | `tests/e2e-rehearsal.js` | 1.3.1 → 1.3.2 | 双窗口彩排通过（新题 1 份、57%、线索李娜、归档指纹） |
+| `python tests/test_server.py` | 1.7.0 | 10 项全部通过（含 SSE 与归档 zip） |
+| `tests/e2e-qr.js`（扫码课堂） | 1.7.0 | 22 PASS / 0 FAIL |
 | `05-实施成果/sample/archive1.zip` → `zipfile.testzip()` | 1.3.2 | 6 条目，CRC 校验通过 |
 | `python demo_launcher.py --selftest` | 1.3.2 → 1.3.4 | 语法 + 53 条单测全部通过 |
 
 > 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
+
+## [1.7.0] - 2026-12-25
+
+### 新增（手机扫码课堂：课堂码 + 二维码 + 学生手机答题/弹幕）
+- **`server.py`**（Python 标准库，零第三方依赖）：同源静态服务 + REST API + SSE + SQLite（`classroom.db`，已忽略入库）；绑定 `0.0.0.0`，教师接口仅接受 `127.0.0.1`；静态资源白名单只开放 7 个前端文件
+- **教师大屏 `stage.html`**：开始/结束课堂、6 位课堂码、二维码（`vendor/qrcode.js` 本地生成，不走 CDN）、二维码地址下拉（多网卡/热点自动刷新）、在线与已加入人数、发布题目、实时统计（选项条形/正确率/完成率）、「学生答完显示对错」开关、弹幕列表（隐藏/恢复）、学生列表（核验标签/已答/重置学号）、导入名单（CSV / 选课名单.json）、连接自检、导出归档
+- **学生手机端 `s.html`**：扫码带入课堂码 → **学号 + 姓名**加入（不匿名；已导入名单时服务端按名单核验，失败统一文案）→ 一屏一题大按钮作答（提交即锁、按学号一人一答）→ 实名弹幕 + 快捷 chips + 字数限制 → 刷新自动恢复身份与已答状态 → 外发 `session.ended`
+- **接口**：`/api/session/start|rotate|end|settings|state`、`/api/participants`（加入/重置）、`/api/questions`、`/api/answers`、`/api/danmaku`（2 秒限流）、`/api/danmaku/hide`、`/api/roster`、`/api/state`、`/api/stream`（SSE）、`/api/archive`、`/health`、`/j/<课堂码>` 跳转
+- **课堂码与身份**：课堂码 6 位（去掉 0/O/1/I/L）只存哈希，2 小时有效、可换码（旧码不能再加入、已加入 token 保留）；学生 token 只存哈希；同一学号新设备顶掉旧设备；大屏/公开列表只显示「姓名（学号后 4 位）」，教师端显示完整学号
+- **归档**：后端生成与 A5 同构的 6 文件 zip（roster/attendance/questions/danmaku.jsonl/answers.jsonl/summary），学号 HMAC-SHA-256 假名化（密钥仅服务端）、链式哈希 + `archiveId`
+- **启动器**：`start-demo.bat` 菜单新增 `[5] 手机扫码课堂`；`python demo_launcher.py --mode qr`；自检纳入后端单测
+- **文档**：`docs/qr-classroom-plan.md` 状态更新为已实施并记录落地对照；README 新增「方式 D」；DEMO-CHECKLIST 新增 §5.6 扫码演示流程
+
+### 测试
+- `python tests/test_server.py`：10 项全部通过（健康/静态白名单、开课与换码、加入校验与统一文案、发题作答统计、揭示对错、弹幕限流隐藏、重置与结束、无名单未核验、SSE 推送、归档 zip）
+- `tests/e2e-qr.js`（Playwright + Edge）：**22 PASS / 0 FAIL**（大屏开课/二维码、导入名单、发题、手机加入含校验失败、作答、统计实时更新、弹幕、隐藏、换码与旧码拒绝、第二名学生在内的 50% 统计、刷新恢复、导出归档、结束）
+- 回归：JS 单测 18/24/11 通过、原有 E2E 21 PASS / 1 SKIP、双窗口彩排通过
 
 ## [1.6.2] - 2026-12-18
 

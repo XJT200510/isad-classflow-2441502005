@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1b2b">
+  <title>ClassFlow 课堂</title>
+  <link rel="stylesheet" href="qr-student.css">
+</head>
+<body>
+
+<!-- 加入页 -->
+<div id="joinView" class="page join-page">
+  <header class="brand">
+    <div class="logo">CF</div>
+    <div>
+      <h1>加入课堂</h1>
+      <p>扫码答题 · 发弹幕</p>
+    </div>
+  </header>
+  <form id="joinForm" class="card join-card" autocomplete="off" novalidate>
+    <label class="field">
+      <span>课堂码</span>
+      <input id="inCode" type="text" inputmode="text" autocapitalize="characters" maxlength="6" placeholder="6 位字母数字" autocomplete="off">
+    </label>
+    <label class="field">
+      <span>学号</span>
+      <input id="inSid" type="text" inputmode="numeric" maxlength="12" placeholder="8–12 位数字" autocomplete="off">
+    </label>
+    <label class="field">
+      <span>姓名</span>
+      <input id="inName" type="text" maxlength="16" placeholder="请输入真实姓名" autocomplete="off">
+    </label>
+    <div id="formMsg" class="form-msg" role="alert"></div>
+    <button type="submit" id="btnJoin" class="btn-primary">进入课堂</button>
+    <p class="privacy">学号仅用于本课堂身份与归档核对；大屏只显示「姓名（学号后 4 位）」。不提供匿名参与。</p>
+  </form>
+</div>
+
+<!-- 课堂内 -->
+<div id="roomView" class="page room-page" hidden>
+  <header class="topbar">
+    <div class="who">
+      <b id="roomTitle">课堂</b>
+      <span id="meLabel"></span>
+    </div>
+    <span id="connPill" class="conn">连接中…</span>
+  </header>
+
+  <main class="stage">
+    <section id="waiting" class="card wait-card">
+      <div class="wait-dots"><i></i><i></i><i></i></div>
+      <h2>等待老师发布题目…</h2>
+      <p>发布后会自动出现在这里，无需刷新。</p>
+    </section>
+
+    <section id="qView" class="card q-card" hidden>
+      <div class="q-top"><span id="qIndex" class="q-index">当前题目</span><span class="q-hint">点选项即提交</span></div>
+      <h2 id="qStem" class="q-stem"></h2>
+      <div id="qOptions" class="opts"></div>
+      <div id="answerState" class="answer-state" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="endedView" class="card ended-card" hidden>
+      <div class="ended-mark">✓</div>
+      <h2>本节课已结束</h2>
+      <p>谢谢参与，可以关闭此页面了。</p>
+    </section>
+  </main>
+
+  <footer class="composer">
+    <div class="chips" id="quickChips"></div>
+    <form id="dmForm" class="dm-form" autocomplete="off">
+      <input id="dmInput" type="text" maxlength="60" placeholder="发一条弹幕（实名，不匿名）" autocomplete="off">
+      <span id="dmLen" class="dm-len">0/60</span>
+      <button type="submit" id="btnDm">发送</button>
+    </form>
+    <div id="sentList" class="sent-list" aria-live="polite"></div>
+  </footer>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="s.js"></script>
+</body>
+</html>

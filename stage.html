@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>课堂大屏 · 扫码互动 | ClassFlow</title>
+  <link rel="stylesheet" href="qr-stage.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <span class="live"><i></i>LIVE</span>
+    <h1 class="brand">课堂大屏 <small>扫码互动</small></h1>
+    <span class="room-tag" id="headRoom">课堂 ISAD</span>
+    <span class="grow"></span>
+    <span class="pill online" id="onlinePill" hidden>在线 0</span>
+    <button type="button" class="btn ghost" id="btnArchive" hidden>导出归档</button>
+    <button type="button" class="btn ghost" id="btnRotate" hidden>刷新课堂码</button>
+    <button type="button" class="btn danger" id="btnEnd" hidden>结束课堂</button>
+  </header>
+
+  <!-- 开课前 -->
+  <main id="startView" class="start-view">
+    <section class="start-card">
+      <div class="start-badge">教师大屏</div>
+      <h2>开始一节可以「扫码作答」的课</h2>
+      <p>点「开始上课」后，大屏会出现 <b>6 位课堂码</b> 和 <b>二维码</b>；学生用手机扫描（或用系统相机/微信扫一扫）进入，输入学号与姓名后即可答题、发弹幕。学生的作答与弹幕会实时汇总到本页。</p>
+      <label class="field narrow">
+        <span>课堂号（同一节课用同一个）</span>
+        <input id="roomInput" type="text" maxlength="24" value="ISAD" autocomplete="off">
+      </label>
+      <div class="start-actions">
+        <button type="button" class="btn primary big" id="btnStart">开始上课</button>
+        <span class="hint" id="startHint"></span>
+      </div>
+      <ul class="start-tips">
+        <li>手机需与本机在<b>同一 Wi-Fi</b>（校园网）或同一<b>热点</b>；可用下方「连接自检」排查。</li>
+        <li>教师操作仅限本机 <code>127.0.0.1</code>；学生手机只能加入、答题、发弹幕。</li>
+        <li>数据只存本机 <code>classroom.db</code>，不写入任何第三方云端。</li>
+      </ul>
+    </section>
+  </main>
+
+  <!-- 上课中 -->
+  <main id="liveView" class="live-grid" hidden>
+    <section class="card col left">
+      <div class="code-box">
+        <div class="label">课堂码</div>
+        <div class="code" id="classCode">------</div>
+        <div class="hint">学生扫码，或在手机输入此码</div>
+      </div>
+      <div class="qr-box" id="qrBox" aria-label="课堂二维码"></div>
+      <div class="join-url" id="joinUrl"></div>
+      <label class="field tight">
+        <span>二维码使用的网络地址</span>
+        <select id="ipSelect"></select>
+      </label>
+      <div class="mini-stats">
+        <div><b id="miniOnline">0</b><span>在线</span></div>
+        <div><b id="miniJoined">0</b><span>已加入</span></div>
+        <div><b id="miniRoster">0</b><span>名单</span></div>
+      </div>
+      <div class="hint" id="rosterNote"></div>
+      <details class="diag">
+        <summary>连接自检</summary>
+        <div id="diagBody" class="diag-body"></div>
+      </details>
+    </section>
+
+    <section class="card col mid">
+      <div class="sec-head">
+        <h2>当前题目</h2>
+        <span class="hint" id="qMeta"></span>
+      </div>
+      <div id="noQuestion" class="empty">还没有发布题目，在下方「发布题目」发出第一题。</div>
+      <div id="qCard" hidden>
+        <div class="q-stem" id="qStem"></div>
+        <div class="q-opts" id="qOpts"></div>
+        <div class="kpis">
+          <div><span>作答</span><b id="kpiTotal">0</b></div>
+          <div><span>正确率</span><b id="kpiAcc">—</b></div>
+          <div><span>完成率</span><b id="kpiComp">0%</b></div>
+        </div>
+      </div>
+
+      <form id="pubForm" class="pub" autocomplete="off">
+        <h3>发布题目</h3>
+        <label class="field"><span>题干</span><textarea id="inStem" rows="2" maxlength="500" placeholder="例如：需求分析阶段的核心产出是什么？"></textarea></label>
+        <label class="field"><span>选项（每行一个，2–6 行）</span><textarea id="inOpts" rows="4" placeholder="需求规格说明书&#10;项目计划&#10;测试报告&#10;用户手册"></textarea></label>
+        <div class="pub-row">
+          <label class="field tight"><span>正确答案</span>
+            <select id="inAns"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option><option value="4">E</option><option value="5">F</option></select>
+          </label>
+          <label class="check"><input type="checkbox" id="revealChk"> 学生答完显示对错</label>
+          <span class="grow"></span>
+          <button type="submit" class="btn primary" id="btnPublish">发布题目</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card col right">
+      <div class="sec-head">
+        <h2>弹幕</h2>
+        <span class="hint" id="dmCount"></span>
+      </div>
+      <div id="dmList" class="dm-list"><div class="empty small">暂无弹幕</div></div>
+
+      <div class="sec-head" style="margin-top:16px">
+        <h2>学生</h2>
+        <span class="hint" id="stuCount"></span>
+      </div>
+      <div id="stuList" class="stu-list"><div class="empty small">还没有学生加入</div></div>
+
+      <div class="roster-box">
+        <label class="btn ghost file-btn">导入名单（选课名单.json / CSV）
+          <input id="rosterFile" type="file" accept=".json,.csv,text/plain" hidden>
+        </label>
+        <div class="hint" id="rosterMsg">导入后按「学号 + 姓名」核验；不导入则只校验学号格式并标注未核验。</div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="vendor/qrcode.js"></script>
+<script src="stage.js"></script>
+</body>
+</html>

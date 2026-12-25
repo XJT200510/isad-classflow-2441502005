@@ -7,7 +7,8 @@
   python demo_launcher.py --mode mock     # 安全演示：本地 mock，不碰线上（推荐）
   python demo_launcher.py --mode real     # 真实云端演示（需要 vendor/ 下 SDK）
   python demo_launcher.py --mode serve    # 只起服务，不自动开浏览器
-  python demo_launcher.py --selftest      # 语法 + 45 条单元测试
+  python demo_launcher.py --mode qr       # 手机扫码课堂（局域网：教师大屏 + 学生扫码）
+  python demo_launcher.py --selftest      # 语法 + 单元测试（JS + 后端）
   可选：--port 8000  --no-open
 """
 import argparse
@@ -139,6 +140,18 @@ def run_server_mode(mode, port_start, do_open):
     return 0
 
 
+def run_qr_mode(port_start, do_open):
+    """手机扫码课堂：交给 server.py（局域网 0.0.0.0，同源 API + SSE）。"""
+    port = find_port(port_start)
+    cmd = [sys.executable, os.path.join(ROOT, "server.py"), "--port", str(port)]
+    if not do_open:
+        cmd.append("--no-open")
+    try:
+        return subprocess.call(cmd)
+    except KeyboardInterrupt:
+        return 0
+
+
 def selftest():
     """语法检查 + 单元测试（45 条）。"""
     print("正在自检：语法 + 单元测试")
@@ -166,6 +179,14 @@ def selftest():
         passed = r.returncode == 0
         print("  %s %s  %s" % ("PASS" if passed else "FAIL", t, last[0]))
         ok_all = ok_all and passed
+    # 后端（扫码课堂）单测
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "test_server.py")], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    tail_lines = [x for x in (r.stderr or r.stdout or "").strip().splitlines() if x.strip()]
+    summary = tail_lines[-1] if tail_lines else ""
+    passed = r.returncode == 0
+    print("  %s tests/test_server.py  %s" % ("PASS" if passed else "FAIL", summary))
+    ok_all = ok_all and passed
     print("自检结果：%s" % ("全部通过" if ok_all else "存在失败项，请查看上面输出"))
     return 0 if ok_all else 1
 
@@ -178,10 +199,11 @@ def menu():
         print("=" * 58)
         sdk = "已就绪" if has_sdk() else "未放置（真实模式不可用）"
         print("  云端 SDK：%s" % sdk)
-        print("  [1] 安全演示（本地 mock，不碰线上）  ★推荐")
+        print("  [1] 安全演示（本地 mock，不碰线上）  ★推荐（单机双窗口）")
         print("  [2] 真实云端演示（需 SDK）")
         print("  [3] 仅启动服务（自己开浏览器）")
-        print("  [4] 自检（语法 + 45 条单元测试）")
+        print("  [4] 自检（语法 + 单元测试：JS + 后端）")
+        print("  [5] 手机扫码课堂（校园网/热点：教师大屏 + 学生扫码答题弹幕）")
         print("  [0] 退出")
         print("-" * 58)
         try:
@@ -197,6 +219,8 @@ def menu():
         if c == "4":
             selftest()
             continue
+        if c == "5":
+            return run_qr_mode(8000, True)
         if c == "0":
             return 0
         print("  无效选项，请重新输入。")
@@ -208,13 +232,15 @@ def main():
     except Exception:
         pass
     ap = argparse.ArgumentParser(description="ClassFlow 演示启动器")
-    ap.add_argument("--mode", choices=["mock", "real", "serve"], help="非交互模式")
+    ap.add_argument("--mode", choices=["mock", "real", "serve", "qr"], help="非交互模式")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--no-open", action="store_true", help="不自动打开浏览器")
     ap.add_argument("--selftest", action="store_true", help="只做语法与单元测试")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    if a.mode == "qr":
+        return run_qr_mode(a.port, not a.no_open)
     if a.mode:
         return run_server_mode(a.mode, a.port, not a.no_open)
     return menu()

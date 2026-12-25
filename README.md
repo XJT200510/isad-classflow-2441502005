@@ -14,7 +14,7 @@
 
 本项目是纯静态站点，无需构建，用任意静态服务器打开即可：
 
-**方式 A：一键启动（推荐，Windows）**——双击 `start-demo.bat`，在菜单里按 `1`（安全演示 / 本地 mock）或 `2`（真实云端演示）。启动器会自动找空闲端口（8000 起）、自动打开两个标签页（教师端 + 学生端）、并检查云端 SDK 是否在位。
+**方式 A：一键启动（推荐，Windows）**——双击 `start-demo.bat`，在菜单里按 `1`（安全演示 / 本地 mock）、`2`（真实云端演示）或 `5`（**手机扫码课堂**：局域网教师大屏 + 学生扫码答题弹幕）。启动器会自动找空闲端口（8000 起）、自动打开对应页面。
 
 **方式 B：手动**——
 
@@ -25,7 +25,7 @@ python -m http.server 8000            # 或：python demo_launcher.py --mode moc
 - 安全演示（本地 mock，不碰线上，双窗口共享状态）：`http://localhost:8000/tests/harness.html`
 - 独立演示台（真实云端）：`http://localhost:8000/demo.html`
 - 数字教材入口：`http://localhost:8000/html教材/index.html`
-- 自检（语法 + 53 条单测）：`python demo_launcher.py --selftest`
+- 自检（语法 + 53 条 JS 单测 + 10 项后端单测）：`python demo_launcher.py --selftest`
 
 > **这些是本机地址（`localhost` / `127.0.0.1`），不是在互联网上公开的链接**：必须先在演示机上运行 `start-demo.bat`（或 `python -m http.server 8000`）后才能打开；在 GitHub 页面上直接点击打不开是正常的。
 
@@ -37,6 +37,20 @@ python -m http.server 8000            # 或：python demo_launcher.py --mode moc
 
 **两台电脑步骤**：双方打开 `demo.html` → 右下角「课堂」→ 教师端选教师并「在本机设置教师口令」、学生端选学生 → **填同一个课堂号**（建议新建一个测试课堂号如 `ISAD1218`，避免与默认 `ISAD` 里的旧数据混在一起）→ 进入后教师发题/发弹幕、学生作答，约 2 秒同步。注意：教师口令只存在各自浏览器本机；Pages 上云端 SDK 由 CDN 加载（本仓库不分发 SDK），需要联网。
 
+**方式 D：手机扫码课堂（v1.7.0，校园网 / 热点）**——教师在电脑开大屏、学生用手机扫码答题发弹幕（不装 App、不依赖外网）：
+
+```bash
+python server.py            # 绑定 0.0.0.0:8000（端口被占自动顺延）；或 start-demo.bat 选 5
+```
+
+- 教师大屏（仅本机打开）：`http://127.0.0.1:8000/stage.html`
+- 点「开始上课」→ 大屏显示 **6 位课堂码 + 二维码**；学生手机与教师电脑连**同一 Wi-Fi（校园网）**，用系统相机/微信扫一扫或打开 `http://<教师电脑IP>:8000/s.html` 输入课堂码
+- 学生用**学号 + 姓名**加入（不允许匿名）；大屏「导入名单」上传 `选课名单.json` 或 CSV（学号/姓名两列）后服务端按名单核验，不导入则只校验学号格式并标注「未核验」
+- 教师大屏发题 → 学生手机作答（按学号一人一答）→ 大屏实时统计；学生发弹幕（实名，显示「姓名（学号后 4 位）」）→ 大屏可隐藏/恢复
+- 手机打不开？大屏「连接自检」按序排查：同一 Wi-Fi → 手机开 `http://<IP>:8000/health` → Windows 防火墙放行 → 校园网 AP 隔离则改开**热点**（热点 IP 会自动出现在二维码地址下拉中并自动刷新二维码）
+- 「导出归档」下载 zip（6 文件，HMAC 假名化 + 链式哈希 + `archiveId`，与 A5 同构）；数据只存本机 `classroom.db`（已忽略入库）
+- 教师操作仅接受本机 `127.0.0.1` 请求；学生端只开放加入/答题/弹幕接口；服务只对外提供 7 个前端资源（不暴露仓库其他文件）
+
 > **运行前须知**：`vendor/workbuddy-cloud-sdk.global.js` 由课程组发放、内含平台 AppID，**不在本仓库分发**（见 `vendor/README.md`）。从基线仓库复制到 `vendor/` 后云端互动可用；缺失时名单、考勤、统计、归档等本地功能不受影响。
 
 > 不要用 `file://` 直接打开，浏览器会对 `fetch` 与模块加载做同源限制。
@@ -45,15 +59,19 @@ python -m http.server 8000            # 或：python demo_launcher.py --mode moc
 
 ```
 ├── demo.html / demo_launcher.py / start-demo.bat   演示台与一键启动器
+├── server.py                                       手机扫码课堂后端（标准库：同源 API + SSE + SQLite）
+├── stage.html / stage.js / qr-stage.css            教师大屏（课堂码、二维码、统计、弹幕、归档）
+├── s.html / s.js / qr-student.css                  学生手机端（学号+姓名加入、作答、弹幕）
 ├── index.html / style.css / app.js                 基线页面与样式
 ├── classflow.js / classflow-cloud.js               主逻辑与云端互动（改造对象）
-├── vendor/                                         本地内置依赖（xlsx；cloud sdk 不入库）
+├── vendor/                                         本地内置依赖（xlsx、qrcode；cloud sdk 不入库）
 ├── html教材/                                       九章数字教材页面（基线）
 ├── docs/
 │   ├── figs/                                       7 张设计图（SVG，PlantUML 导出）
 │   ├── puml/                                       图源文件（PlantUML）
-│   └── improvement-plan-1218*.md                   前沿学习与改进方案（v2 为执行版，设计依据）
-├── tests/                                          自动化测试：3 个单测 + E2E/彩排/权限脚本 + fixtures + mock 云端
+│   ├── improvement-plan-1218*.md                   前沿学习与改进方案（v2 为执行版，设计依据）
+│   └── qr-classroom-plan.md                        课堂码+扫码手机互动方案与落地对照
+├── tests/                                          自动化测试：3 个 JS 单测 + 后端 test_server.py + E2E/彩排/权限/扫码脚本 + fixtures + mock 云端
 ├── 05-实施成果/                                    差异说明、运行截图、归档样例（含 zip）
 ├── 08-AI交互过程证明/                              原始会话记录（50 轮）
 ├── 01-规划与可行性.md … 08-AI交互过程证明.md       D1–D8 交付物
