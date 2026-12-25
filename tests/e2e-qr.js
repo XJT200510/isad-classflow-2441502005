@@ -227,6 +227,18 @@ async function waitFor(fn, timeout, label) {
   await S2.click("#btnDm");
   await waitFor(async () => (await S2.textContent("#sentList")).indexOf("老师我也来了") > -1, 5000, "S2 弹幕发送");
   await waitFor(async () => (await A.textContent("#dmFeed")).indexOf("老师我也来了") > -1, 6000, "弹幕墙上墙");
+  await waitFor(async () => await A.evaluate(() => document.querySelectorAll("#dmLanes .dm-pill").length >= 2), 5000, "弹幕墙两条同屏");
+  // 暂停 / 继续（参照主流播放器）：暂停期间位置冻结，继续后恢复滚动
+  await A.click("#btnDmPause");
+  const p1 = await A.evaluate(() => { const el = document.querySelector("#dmLanes .dm-pill"); return el ? el.style.transform : ""; });
+  await sleep(450);
+  const p2 = await A.evaluate(() => { const el = document.querySelector("#dmLanes .dm-pill"); return el ? el.style.transform : ""; });
+  const pLabel = (await A.textContent("#btnDmPause")).trim();
+  await A.click("#btnDmPause");
+  await sleep(350);
+  const p3 = await A.evaluate(() => { const el = document.querySelector("#dmLanes .dm-pill"); return el ? el.style.transform : ""; });
+  const rLabel = (await A.textContent("#btnDmPause")).trim();
+  const pauseOk = !!p1 && p1 === p2 && pLabel === "继续" && p3 !== p2 && rLabel === "暂停";
   const wall = await A.evaluate(() => ({
     pills: Array.from(document.querySelectorAll("#dmLanes .dm-pill")).map(function (el) { return el.textContent; }),
     feed: document.getElementById("dmFeed").textContent,
@@ -238,10 +250,10 @@ async function waitFor(fn, timeout, label) {
     wall.pills.some(function (t) { return t.indexOf("老师，再讲一遍") > -1; }) &&
     wall.feed.indexOf("张伟（2001）") > -1 && wall.feed.indexOf("李娜（2002）") > -1 &&
     wall.feed.indexOf("老师，再讲一遍") > -1 && wall.feed.indexOf("老师我也来了") > -1 &&
-    wall.rows === 2 && wall.emptyHidden === true;
-  rec("弹幕墙多条同屏（胶囊飞行 + 最新上墙 + 管理列表）", wallOk,
-    "pills=" + wall.pills.length + " rows=" + wall.rows + " feed=" + wall.feed.replace(/\s+/g, " ").slice(0, 64));
-  await sleep(650);
+    wall.rows === 2 && wall.emptyHidden === true && pauseOk;
+  rec("弹幕墙多条同屏（轨道避让 + 最新上墙 + 暂停/继续）", wallOk,
+    "pills=" + wall.pills.length + " rows=" + wall.rows + " 暂停=" + pauseOk + " feed=" + wall.feed.replace(/\s+/g, " ").slice(0, 48));
+  await sleep(1600);
   await A.screenshot({ path: path.join(SHOTS, "qr-10-dm-wall.png") });
 
   // 学生刷新页面可恢复身份（token）

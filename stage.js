@@ -61,25 +61,133 @@
     var s = String(name || "?").trim();
     return s ? s.charAt(0) : "?";
   }
-  var DM_LANES = 5;
-  /* 弹幕墙：把最近可见弹幕铺到 5 条泳道并循环滚动（负延迟让每条一上屏就可见，不会播完消失） */
-  function renderDmWall(vis) {
+  /* ---------------- 弹幕墙引擎（参考主流弹幕实现：舞台 + 轨道 + 追及碰撞 + 固定像素速度 + 队列） ---------------- */
+  var DME = {
+    lanes: 5,          // 轨道数（与 5 条泳道一致）
+    speed: 70,         // 固定像素速度（px/s）：同一速度，无需处理快追慢
+    gap: 26,           // 同一轨道前一条弹幕尾部与入口的最小间距（px）
+    list: [],          // 最近最多 10 条可见弹幕（循环上屏）
+    cursor: 0,         // 下一条待上屏的下标
+    pills: [],         // 在屏胶囊 {id, lane, x, w, born, el}
+    raf: 0,
+    lastTs: 0,
+    lastSpawn: 0,
+    paused: false
+  };
+  function dmReduced() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+  function dmStop() {
+    if (DME.raf) { cancelAnimationFrame(DME.raf); DME.raf = 0; }
+    DME.lastTs = 0;
+  }
+  function dmRemovePill(p) {
+    if (p.el && p.el.parentNode) p.el.parentNode.removeChild(p.el);
+    var i = DME.pills.indexOf(p);
+    if (i > -1) DME.pills.splice(i, 1);
+  }
+  function dmClearPills() {
+    DME.pills.forEach(function (p) { if (p.el && p.el.parentNode) p.el.parentNode.removeChild(p.el); });
+    DME.pills = [];
+  }
+  function dmPillHtml(d, style) {
+    return '<div class="dm-pill" style="' + (style || "") + ';--c:' + dmColor(d.displayName) + '">' +
+      '<i class="dm-ava">' + esc(initialOf(d.displayName)) + "</i>" +
+      '<b class="dm-nick">' + esc(d.displayName) + "</b>" +
+      '<span class="dm-msg">' + esc(String(d.content || "")) + "</span></div>";
+  }
+  /* 找一条能安全放进新弹幕的轨道：轨道最后一条的右边缘已退到入口左侧 gap 之外（主流「右边界扫描」） */
+  function dmPickLane(wallW) {
+    for (var l = 0; l < DME.lanes; l++) {
+      var last = null;
+      for (var i = 0; i < DME.pills.length; i++) {
+        var p = DME.pills[i];
+        if (p.lane === l && (!last || p.born > last.born)) last = p;
+      }
+      if (!last || last.x + last.w <= wallW - DME.gap) return l;
+    }
+    return -1;
+  }
+  function dmSpawn(d, wallW) {
+    var lanesEl = $("dmLanes");
+    if (!lanesEl) return false;
+    var lane = dmPickLane(wallW);
+    if (lane < 0) return false;
+    lanesEl.insertAdjacentHTML("beforeend", dmPillHtml(d, "top:" + (lane * 20 + 2) + "%"));
+    var el = lanesEl.lastElementChild;
+    if (!el) return false;
+    var w = Math.ceil(el.getBoundingClientRect().width) || 120;
+    el.style.transform = "translateX(" + wallW + "px)";
+    DME.pills.push({ id: d.id, lane: lane, x: wallW, w: w, born: (window.performance ? performance.now() : Date.now()), el: el });
+    return true;
+  }
+  function dmFrame(ts) {
+    DME.raf = 0;
+    if (!DME.lastTs) DME.lastTs = ts;
+    var dt = Math.min(0.08, Math.max(0, (ts - DME.lastTs) / 1000));
+    DME.lastTs = ts;
     var lanesEl = $("dmLanes");
     if (!lanesEl) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { lanesEl.innerHTML = ""; return; }
-    var items = (vis || []).slice(-10);
-    var n = items.length;
-    lanesEl.innerHTML = items.map(function (d, i) {
-      var lane = n === 1 ? 2 : (n >= DM_LANES ? (i % DM_LANES) : Math.floor(i * DM_LANES / n));
-      var text = String(d.content || "");
-      var dur = 11 + Math.min(4, text.length * 0.12);
-      var phase = 0.08 + 0.5 * (n > 1 ? i / (n - 1) : 0.4);
-      return '<div class="dm-pill" style="top:' + (lane * 20 + 2) + "%;--c:" + dmColor(d.displayName) +
-        ";animation-duration:" + dur.toFixed(1) + "s;animation-delay:-" + (dur * phase).toFixed(1) + 's">' +
-        '<i class="dm-ava">' + esc(initialOf(d.displayName)) + "</i>" +
-        '<b class="dm-nick">' + esc(d.displayName) + "</b>" +
-        '<span class="dm-msg">' + esc(text) + "</span></div>";
-    }).join("");
+    var wallW = lanesEl.clientWidth || 300;
+    if (!DME.paused) {
+      // 1) 匀速左移 + 回收已完全离开的胶囊（DOM 不增长）
+      for (var i = DME.pills.length - 1; i >= 0; i--) {
+        var p = DME.pills[i];
+        p.x -= DME.speed * dt;
+        if (p.x + p.w < 0) { dmRemovePill(p); continue; }
+        p.el.style.transform = "translateX(" + p.x.toFixed(1) + "px)";
+      }
+      // 2) 每 180ms 从最近弹幕队列取一条尝试上屏；轨道都放不下就等下一帧（不丢弹幕、不重叠）
+      // 同时在屏的胶囊不超过 min(轨道数, 弹幕条数)：同一条弹幕不会同时出现多份
+      if (DME.list.length && DME.pills.length < Math.min(DME.lanes, DME.list.length) && ts - DME.lastSpawn >= 180) {
+        DME.lastSpawn = ts;
+        DME.cursor = DME.cursor % DME.list.length;
+        if (dmSpawn(DME.list[DME.cursor], wallW)) DME.cursor = (DME.cursor + 1) % DME.list.length;
+      }
+    }
+    DME.raf = requestAnimationFrame(dmFrame);
+  }
+  function dmStart() {
+    if (DME.raf || dmReduced()) return;
+    DME.lastTs = 0;
+    DME.raf = requestAnimationFrame(dmFrame);
+  }
+  /* 可见集合变化时调用：隐藏的胶囊立即移除，新弹幕优先上屏，其余继续飞（不打断在屏动画） */
+  function dmSetList(list) {
+    var old = DME.list;
+    var next = (list || []).slice(-10);
+    var oldIds = {}, firstNew = -1;
+    old.forEach(function (d) { oldIds[d.id] = true; });
+    for (var k = 0; k < next.length; k++) { if (!oldIds[next[k].id]) { firstNew = k; break; } }
+    DME.list = next;
+    var keep = {};
+    next.forEach(function (d) { keep[d.id] = true; });
+    for (var i = DME.pills.length - 1; i >= 0; i--) {
+      if (!keep[DME.pills[i].id]) dmRemovePill(DME.pills[i]);
+    }
+    var lanesEl = $("dmLanes");
+    if (!lanesEl) return;
+    if (!next.length) { dmStop(); dmClearPills(); lanesEl.innerHTML = ""; return; }
+    if (dmReduced()) {
+      // 减少动态：不滚动，静态排成 5 条轨道
+      lanesEl.innerHTML = next.slice(-5).map(function (d, i) {
+        return dmPillHtml(d, "position:absolute;left:6px;top:" + (i * 20 + 2) + "%;transform:none");
+      }).join("");
+      return;
+    }
+    if (firstNew > -1) DME.cursor = firstNew;
+    DME.cursor = DME.cursor % next.length;
+    dmStart();
+  }
+  function dmReset() {
+    dmStop();
+    dmClearPills();
+    DME.list = [];
+    DME.cursor = 0;
+    DME.lastTs = 0;
+    DME.lastSpawn = 0;
+    var lanesEl = $("dmLanes");
+    if (lanesEl) lanesEl.innerHTML = "";
   }
   function api(method, path, body) {
     var opt = { method: method, cache: "no-store", headers: {} };
@@ -235,7 +343,10 @@
     $("btnStart").disabled = false;
     setJoinOpen(true);
     S.dmSig = "";
-    if ($("dmLanes")) $("dmLanes").innerHTML = "";
+    dmReset();
+    DME.paused = false;
+    if ($("btnDmPause")) $("btnDmPause").textContent = "暂停";
+    if ($("dmWall")) $("dmWall").classList.remove("paused");
     S.sessionId = null;
     S.code = null;
     S.state = null;
@@ -363,7 +474,7 @@
     var sig = wallDms.map(function (d) { return d.id; }).join(",") + "|" + dms.length;
     if (sig !== S.dmSig) {
       S.dmSig = sig;
-      renderDmWall(wallDms);
+      dmSetList(wallDms);
     }
     $("dmEmpty").hidden = visibleDms.length > 0;
     var feedDms = visibleDms.slice(-4);
@@ -671,6 +782,12 @@
     $("btnArchive").addEventListener("click", onArchive);
     $("btnEnd").addEventListener("click", onEnd);
     $("btnHideJoin").addEventListener("click", function () { setJoinOpen(false); });
+    $("btnDmPause").addEventListener("click", function () {
+      DME.paused = !DME.paused;
+      this.textContent = DME.paused ? "继续" : "暂停";
+      $("dmWall").classList.toggle("paused", DME.paused);
+      if (!DME.paused) dmStart();
+    });
     $("btnShowJoin").addEventListener("click", function () { setJoinOpen(true); });
     $("pubForm").addEventListener("submit", onPublish);
     $("inImage").addEventListener("change", onImagePick);

@@ -40,7 +40,7 @@ import webbrowser
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(ROOT, "classroom.db")
 
