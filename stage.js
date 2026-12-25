@@ -42,6 +42,11 @@
     if (isNaN(d.getTime())) return "";
     return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
   }
+  // 大屏是投影画面：学号只显示掩码（完整学号放 title 供教师本机悬停核对，不进画面）
+  function maskSid(sid) {
+    var s = String(sid == null ? "" : sid);
+    return s.length > 4 ? "****" + s.slice(-4) : s;
+  }
   function api(method, path, body) {
     var opt = { method: method, cache: "no-store", headers: {} };
     if (body !== undefined) {
@@ -299,7 +304,7 @@
       var hidden = d.visible === false;
       return '<div class="dm-row' + (hidden ? " hidden" : "") + '">' +
         '<div class="dm-main"><div class="dm-meta"><b>' + esc(d.displayName) + "</b>" +
-        '<span class="sid">' + esc(d.studentId) + "</span><span>" + fmtTime(d.createdAt) + "</span></div>" +
+        '<span class="sid" title="完整学号：' + esc(d.studentId) + '">' + esc(maskSid(d.studentId)) + "</span><span>" + fmtTime(d.createdAt) + "</span></div>" +
         '<div class="dm-text">' + esc(d.content) + "</div></div>" +
         '<button type="button" class="dm-hide" data-toggle-dm="' + d.id + '" data-visible="' + (hidden ? "0" : "1") + '">' +
         (hidden ? "恢复" : "隐藏") + "</button></div>";
@@ -310,7 +315,7 @@
     $("stuList").innerHTML = ps.length ? ps.map(function (p) {
       return '<div class="stu-row' + (p.online ? " online" : "") + '">' +
         '<span class="dot" title="' + (p.online ? "在线" : "离线") + '"></span>' +
-        '<div class="who"><b>' + esc(p.name) + "</b><span>" + esc(p.studentId) + "</span></div>" +
+        '<div class="who"><b>' + esc(p.name) + "</b><span title=\"完整学号：" + esc(p.studentId) + '">' + esc(maskSid(p.studentId)) + "</span></div>" +
         '<div class="tags">' +
         (p.verified ? '<span class="tag ok">已核验</span>' : '<span class="tag warn">未核验</span>') +
         (p.answered ? '<span class="tag done">已答</span>' : "") +
@@ -436,7 +441,9 @@
     var b = e.target.closest ? e.target.closest("[data-reset-stu]") : null;
     if (!b) return;
     var sid = b.getAttribute("data-reset-stu");
-    if (!window.confirm("清空学号 " + sid + " 的作答，允许其重新作答？")) return;
+    var who = b.closest ? b.closest(".stu-row") : null;
+    var label = who && who.querySelector(".who b") ? who.querySelector(".who b").textContent + "（" + String(sid).slice(-4) + "）" : maskSid(sid);
+    if (!window.confirm("清空 " + label + " 的作答，允许其重新作答？")) return;
     api("POST", "/api/participants/reset", { sessionId: S.sessionId, studentId: sid }).then(function () {
       toast("已清空该学号的作答");
       refreshState();

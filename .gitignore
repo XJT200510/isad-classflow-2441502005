@@ -31,6 +31,10 @@ _screenshots/
 # 课程组发放的第三方 SDK（内含平台 AppID，不由学生仓库分发）
 vendor/workbuddy-cloud-sdk.global.js
 
+# Python 编译缓存
+__pycache__/
+*.pyc
+
 # 课堂服务运行时数据库（本地生成，不入库）
 classroom.db
 classroom.db-wal

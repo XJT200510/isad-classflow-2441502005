@@ -15,9 +15,31 @@
 | `python tests/test_server.py` | 1.7.0 | 10 项全部通过（含 SSE 与归档 zip） |
 | `tests/e2e-qr.js`（扫码课堂） | 1.7.0 | 22 PASS / 0 FAIL |
 | `05-实施成果/sample/archive1.zip` → `zipfile.testzip()` | 1.3.2 | 6 条目，CRC 校验通过 |
-| `python demo_launcher.py --selftest` | 1.3.2 → 1.3.4 | 语法 + 53 条单测全部通过 |
+| `python demo_launcher.py --selftest` | 1.3.2 → 1.7.1 | 语法 6 项（`py_compile` 2 个 Python + `node --check` 5 个 JS）+ 53 条 JS 单测 + 10 项后端单测全部通过 |
+| `tests/e2e-run.js` | 1.7.1 | 21 PASS / 0 FAIL / 1 SKIP（复跑一致） |
+| `tests/e2e-qr.js` | 1.7.1 | 22 PASS / 0 FAIL（复跑一致） |
 
 > 各条目的「改动文件 / 改动原因」见下；逐版本验证结果亦见 `06-测试报告.md`。
+
+## [1.7.1] - 2026-12-25
+
+### 修复（整体检查后校正文档与实现不一致）
+- **大屏学号脱敏补齐**（`stage.js`）：教师大屏的弹幕列表与学生列表原先直接显示完整学号（投影画面可见），与「大屏不出现完整学号」的设计不符；现统一显示掩码 `****2001`，完整学号仅放 `title` 悬停提示（教师本机核对），重置确认改为「姓名（学号后 4 位）」。`tests/e2e-qr.js` 第 14 条断言同步（22 PASS / 0 FAIL），并刷新 `qr-05/06` 等截图与 `sample/qr-archive.zip`；`04-详细设计.md` §5.2、`docs/qr-classroom-plan.md` D-01/T-01d 同步
+- **GitHub Pages 说明**（`README.md` 方式 C、`07-部署交付.md` §1.1/§1.4、`DEMO-CHECKLIST.md` §5.5）：云端 SDK 的 CORS 只放行 `localhost`，实测 Pages / 局域网来源 `OPTIONS` 预检 **403**，SDK 也不入库——Pages 仅用于在线浏览页面与数字教材；跨设备统一用手机扫码课堂（§5.5 改写为扫码课堂备选，并给出两台电脑用 `/s.html` 的兜底）
+- `README.md` 方式 D 注明：仓库内 `选课名单.json` 是空模板，演示用 `tests/fixtures/roster-sample.csv` 或老师下发的名单，真实名单不入库；D7 状态改为「现场演示记录待回填」
+- `05-实施成果/README.md`：目录规划改为实际结构（`sample/archive1|archive2|qr-archive.zip`、按编号命名的截图、彩排日志），差异表补 v1.7 三行（`server.py`、`stage.*`、`s.*`）
+- `06-测试报告.md`：新增第 6 节「扫码课堂补充测试」（后端 10 项 + 手机端 E2E 22 条 + 12-25 回归复跑 + 未自动化项如实标注）；第 2 节补 v1.7 增补说明
+- `SUBMISSION.md`：缺陷数 5 → **6**（BUG-001~006，与 D6 一致）；Issue 正文、验证结果补 v1.7 扫码课堂与测试数据
+- `03-总体设计.md` §5、`04-详细设计.md` §5：补扫码课堂子系统（组件、信任边界、SSE 选型、7 张服务端表、会话状态与时序、归档、残余风险）
+- `07-部署交付.md`：运行方式补 `server.py`；§5.0b 补扫码课堂自动化验证记录；演示功能清单补第 8 项（可选扫码）
+
+### 改进
+- `demo_launcher.py --selftest`：新增 `py_compile`（`server.py` / `demo_launcher.py`）与 `node --check`（`stage.js` / `s.js`，共 5 个 JS）；docstring 与输出同步（原写 45 条）
+- `.gitignore`：忽略 `__pycache__/`、`*.pyc`（自检生成）
+
+### 说明
+- 除 `stage.js` 的学号掩码修复与 `tests/e2e-qr.js` 对应断言外，其余业务代码（`classflow.js` / `classflow-cloud.js` / `server.py` / `stage.html` / `s.*`）本轮未改
+- 验证：`--selftest` 全过；`tests/e2e-run.js` 21 PASS / 1 SKIP；`tests/e2e-qr.js` 22 PASS（均 12-25 复跑）；`tests/e2e-rehearsal.js` 第 5 遍通过（27.1 s，archiveId=7118e34af133）
 
 ## [1.7.0] - 2026-12-25
 

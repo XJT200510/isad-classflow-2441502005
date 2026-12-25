@@ -153,8 +153,8 @@ def run_qr_mode(port_start, do_open):
 
 
 def selftest():
-    """语法检查 + 单元测试（45 条）。"""
-    print("正在自检：语法 + 单元测试")
+    """语法检查（前端 JS + 后端 Python）+ 单元测试（53 条 JS + 10 项后端）。"""
+    print("正在自检：语法 + 单元测试（JS + 后端）")
     ok_all = True
     node = None
     for cand in ("node", "node.exe"):
@@ -164,21 +164,28 @@ def selftest():
             break
         except Exception:
             continue
+    # 后端语法检查（不依赖 node）
+    r = subprocess.run([sys.executable, "-m", "py_compile",
+                        os.path.join(ROOT, "server.py"), os.path.join(ROOT, "demo_launcher.py")],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    print("  %s py_compile server.py / demo_launcher.py" % ("PASS" if r.returncode == 0 else "FAIL"))
+    ok_all = ok_all and r.returncode == 0
     if not node:
-        print("  ⚠ 未检测到 node，跳过语法与单测（仅检查文件存在）")
-        for f in ("classflow.js", "classflow-cloud.js", "tests/privacy.test.js"):
+        print("  ⚠ 未检测到 node，跳过前端语法与 JS 单测（仅检查文件存在）")
+        for f in ("classflow.js", "classflow-cloud.js", "stage.js", "s.js", "tests/privacy.test.js"):
             print("  %s %s" % ("OK " if os.path.exists(os.path.join(ROOT, f)) else "缺失", f))
-        return 0 if os.path.exists(os.path.join(ROOT, "classflow.js")) else 1
-    for f in ("classflow.js", "classflow-cloud.js", "app.js"):
-        r = subprocess.run([node, "--check", os.path.join(ROOT, f)], capture_output=True, text=True)
-        print("  %s node --check %s" % ("PASS" if r.returncode == 0 else "FAIL", f))
-        ok_all = ok_all and r.returncode == 0
-    for t in ("tests/privacy.test.js", "tests/roster.test.js", "tests/teacher-code.test.js"):
-        r = subprocess.run([node, os.path.join(ROOT, t)], capture_output=True, text=True, encoding="utf-8", errors="replace")
-        last = (r.stdout or r.stderr or "").strip().splitlines()[-1:] or [""]
-        passed = r.returncode == 0
-        print("  %s %s  %s" % ("PASS" if passed else "FAIL", t, last[0]))
-        ok_all = ok_all and passed
+        ok_all = ok_all and os.path.exists(os.path.join(ROOT, "classflow.js"))
+    else:
+        for f in ("classflow.js", "classflow-cloud.js", "app.js", "stage.js", "s.js"):
+            r = subprocess.run([node, "--check", os.path.join(ROOT, f)], capture_output=True, text=True)
+            print("  %s node --check %s" % ("PASS" if r.returncode == 0 else "FAIL", f))
+            ok_all = ok_all and r.returncode == 0
+        for t in ("tests/privacy.test.js", "tests/roster.test.js", "tests/teacher-code.test.js"):
+            r = subprocess.run([node, os.path.join(ROOT, t)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            last = (r.stdout or r.stderr or "").strip().splitlines()[-1:] or [""]
+            passed = r.returncode == 0
+            print("  %s %s  %s" % ("PASS" if passed else "FAIL", t, last[0]))
+            ok_all = ok_all and passed
     # 后端（扫码课堂）单测
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "test_server.py")], capture_output=True, text=True,
                        encoding="utf-8", errors="replace")

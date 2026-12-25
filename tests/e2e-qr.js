@@ -135,10 +135,19 @@ async function waitFor(fn, timeout, label) {
   await waitFor(async () => (await S.textContent("#sentList")).indexOf("老师，再讲一遍") > -1, 5000, "学生已发送列表");
   rec("学生发送弹幕", true, (await S.textContent("#sentList")).trim().slice(0, 40));
 
-  // 教师端弹幕（实名 + 学号）
+  // 教师端弹幕（实名 + 学号掩码；完整学号仅悬停 title 可见，不进投影画面）
   await waitFor(async () => (await A.textContent("#dmList")).indexOf("老师，再讲一遍") > -1, 6000, "教师弹幕列表");
   const dmText = (await A.textContent("#dmList")).replace(/\s+/g, " ");
-  rec("教师端收到弹幕(姓名+完整学号)", dmText.indexOf("张伟（2001）") > -1 && dmText.indexOf("2441502001") > -1, dmText.slice(0, 70));
+  const dmTitle = await A.evaluate(() => {
+    const el = document.querySelector("#dmList .sid");
+    return el ? el.getAttribute("title") || "" : "";
+  });
+  const stuText = (await A.textContent("#stuList")).replace(/\s+/g, " ");
+  rec("大屏弹幕实名且学号掩码(悬停可见完整学号)",
+    dmText.indexOf("张伟（2001）") > -1 && dmText.indexOf("****2001") > -1 && dmText.indexOf("2441502001") === -1 &&
+    dmTitle.indexOf("2441502001") > -1 &&
+    stuText.indexOf("****2001") > -1 && stuText.indexOf("2441502001") === -1,
+    dmText.slice(0, 48) + " | title=" + dmTitle);
   await A.screenshot({ path: path.join(SHOTS, "qr-05-stage-stats-danmaku.png") });
 
   // 隐藏弹幕
