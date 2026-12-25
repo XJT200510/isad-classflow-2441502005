@@ -188,8 +188,21 @@
       st.textContent = "";
     }
   }
+  function renderBonus(list) {
+    var box = $("bonusBox");
+    if (!box) return;
+    var arr = (list || []).filter(function (b) { return b && b.active !== false; });
+    box.hidden = !arr.length;
+    box.innerHTML = arr.map(function (b) {
+      return '<div class="bonus-kicker">置顶提问 · 弹幕加分</div>' +
+        '<div class="bonus-q">' + esc(b.question) + "</div>" +
+        '<div class="bonus-tip">把答案发成弹幕：与标准答案相似度 ≥ ' + Math.round((b.threshold || 0.9) * 100) + "%，前 " + b.quota + " 名各 +" + b.points + " 分" +
+        (b.awarded ? "（已命中 " + b.awarded + "/" + b.quota + "）" : "") + "</div>";
+    }).join("");
+  }
   function applyState(st) {
     if (!st) return;
+    if (st.bonus) renderBonus(st.bonus);
     if (st.session) M.reveal = !!st.session.reveal;
     if (st.me) M.me = st.me;
     if (st.session && st.session.room) renderHeader(st.session.room, st.me || M.me);
@@ -275,6 +288,7 @@
       M.es.addEventListener("ready", function () { setConn(true); });
       M.es.addEventListener("question.new", function () { fetchState(); });
       M.es.addEventListener("session.ended", function () { showEnded(); });
+      M.es.addEventListener("bonus", function () { fetchState(); });
       M.es.addEventListener("kicked", function (e) {
         var msg = "本设备已退出，请重新扫码加入";
         try { var d = JSON.parse(e.data); if (d && d.message) msg = d.message; } catch (x) {}
@@ -333,7 +347,9 @@
       $("dmInput").value = "";
       updateDmLen();
       $("btnDm").disabled = false;
-      toast("弹幕已发送");
+      var aw = res.bonus && res.bonus.length ? res.bonus[0] : null;
+      if (aw) toast("回答命中置顶提问：+" + aw.points + " 分（第 " + aw.rank + " 名）", 3600);
+      else toast("弹幕已发送");
     }).catch(function (err) {
       $("btnDm").disabled = false;
       if (err.status === 401) { handleKicked(err.message); return; }

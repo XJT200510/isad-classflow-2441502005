@@ -256,6 +256,34 @@ async function waitFor(fn, timeout, label) {
   await sleep(1600);
   await A.screenshot({ path: path.join(SHOTS, "qr-10-dm-wall.png") });
 
+  // 置顶提问：老师设题 + 标准答案（相似度 90%、前 1 名、+1 分）
+  await A.click("#btnBonusNew");
+  await A.waitForSelector("#bonusModal:not([hidden])");
+  await A.fill("#bonusQ", "可行性分析的核心维度是哪一项？");
+  await A.fill("#bonusA", "经济可行性");
+  await A.fill("#bonusTh", "90");
+  await A.fill("#bonusQuota", "1");
+  await A.fill("#bonusPoints", "1");
+  await A.click("#btnBonusSave");
+  await waitFor(async () => (await A.textContent("#bonusPins")).indexOf("可行性分析的核心维度") > -1, 6000, "置顶提问展示");
+  await waitFor(async () => await S.evaluate(() => {
+    const b = document.getElementById("bonusBox");
+    return !!b && !b.hidden && b.textContent.indexOf("可行性分析") > -1 && b.textContent.indexOf("经济可行性") === -1;
+  }), 7000, "学生端置顶提问（不含答案）");
+  await A.screenshot({ path: path.join(SHOTS, "qr-11-bonus-pin.png") });
+  // 张伟弹幕「我觉得是经济可行性」→ 命中第 1 名 +1 分
+  await S.fill("#dmInput", "我觉得是经济可行性");
+  await S.click("#btnDm");
+  await waitFor(async () => (await S.textContent("#toast")).indexOf("回答命中置顶提问") > -1, 6000, "命中加分提示");
+  await waitFor(async () => (await A.textContent("#bonusPins")).indexOf("已命中 1/1") > -1, 6000, "教师端命中 1/1");
+  // 李娜也发接近答案的弹幕：名额已满（前 1 名）不再加分
+  await S2.fill("#dmInput", "经济可行性");
+  await S2.click("#btnDm");
+  await waitFor(async () => (await S2.textContent("#toast")).indexOf("弹幕已发送") > -1, 6000, "李娜配额已满");
+  rec("置顶提问加分（前 1 名命中 +1 分，超名额不加）",
+    (await A.textContent("#bonusPins")).indexOf("已命中 1/1") > -1 &&
+    (await S2.textContent("#toast")).indexOf("命中") === -1, "教师端 已命中 1/1；李娜无加分");
+
   // 学生刷新页面可恢复身份（token）
   await S.reload({ waitUntil: "load" });
   await waitFor(async () => {
@@ -295,6 +323,28 @@ async function waitFor(fn, timeout, label) {
     collapsedOk && codeBack === newCode && mid1 > mid0 + 40 && rgt1 > rgt0 + 40,
     "收起后 中栏 " + Math.round(mid0) + "→" + Math.round(mid1) + "px、右栏 " + Math.round(rgt0) + "→" + Math.round(rgt1) + "px；恢复后 code=" + codeBack);
 
+  // 加分结算：随堂题答对 1 分 + 弹幕置顶 +1 分 + 在线分（≤0.2）→ 总分；CSV 导出
+  await A.click("#btnSettle");
+  await A.waitForSelector("#settleModal:not([hidden])");
+  await waitFor(async () => (await A.textContent("#settleBody")).indexOf("张伟") > -1, 6000, "结算加载");
+  const settleInfo = await A.evaluate(() => {
+    const rows = Array.from(document.querySelectorAll(".settle-table tbody tr")).map((tr) =>
+      Array.from(tr.children).map((td) => td.textContent.trim()));
+    return { body: document.getElementById("settleBody").textContent, rows: rows };
+  });
+  const zRow = settleInfo.rows.find((r) => r[2] === "张伟") || [];
+  const lRow = settleInfo.rows.find((r) => r[2] === "李娜") || [];
+  const zTotal = parseFloat(zRow[6] || "0"), lTotal = parseFloat(lRow[6] || "0");
+  const settleOk = settleInfo.body.indexOf("在线只是参与分") > -1 && settleInfo.body.indexOf("0.2") > -1 &&
+    zRow[3] === "1/1（+1）" && zRow[4] === "+1（1 次）" && lRow[3] === "0/1（+0）" &&
+    zTotal > 2.0 && zTotal < 2.5 && lTotal > 0 && lTotal < 0.4;
+  rec("综合结算（随堂题 1 分 + 弹幕 +1 分 + 在线 ≤0.2）", settleOk,
+    "张伟 " + JSON.stringify(zRow) + " 李娜 total=" + lTotal);
+  await A.screenshot({ path: path.join(SHOTS, "qr-12-settle.png") });
+  const [dlv] = await Promise.all([A.waitForEvent("download", { timeout: 8000 }), A.click("#btnSettleCsv")]);
+  rec("结算 CSV 导出", /^bonus-ISAD-\d{4}-\d{2}-\d{2}\.csv$/.test(dlv.suggestedFilename()), dlv.suggestedFilename());
+  await A.click('#settleModal [data-close="settleModal"]');
+
   // 导出归档 zip
   const [dl] = await Promise.all([A.waitForEvent("download", { timeout: 8000 }), A.click("#btnArchive")]);
   const zipName = dl.suggestedFilename();
@@ -303,9 +353,13 @@ async function waitFor(fn, timeout, label) {
   const zsize = fs.statSync(zipPath).size;
   rec("导出归档 zip（6 文件）", /^classroom-data-ISAD-\d{4}-\d{2}-\d{2}\.zip$/.test(zipName) && zsize > 800, zipName + " (" + zsize + " B)");
 
-  // 结束课堂
+  // 结束课堂：自动弹出综合结算
   await A.click("#btnEnd");
   await A.waitForSelector("#startView:not([hidden])", { timeout: 6000 });
+  await A.waitForSelector("#settleModal:not([hidden])", { timeout: 8000 });
+  await waitFor(async () => (await A.textContent("#settleBody")).indexOf("张伟") > -1, 6000, "结束后自动结算");
+  rec("结束课堂自动弹出结算", true, "结算表含学生明细");
+  await A.click('#settleModal [data-close="settleModal"]');
   await S.waitForSelector("#endedView:not([hidden])", { timeout: 6000 });
   const endedText = (await S.textContent("#endedView")).replace(/\s+/g, " ");
   rec("结束课堂后学生端显示已结束", endedText.indexOf("已结束") > -1, endedText.slice(0, 30));

@@ -17,6 +17,7 @@
     <button type="button" class="btn ghost" id="btnArchive" hidden>导出归档</button>
     <button type="button" class="btn ghost" id="btnRotate" hidden>刷新课堂码</button>
     <button type="button" class="btn primary" id="btnShowJoin" hidden>显示课堂码</button>
+    <button type="button" class="btn ghost" id="btnSettle" hidden>加分结算</button>
     <button type="button" class="btn danger" id="btnEnd" hidden>结束课堂</button>
   </header>
 
@@ -121,8 +122,10 @@
       <div class="sec-head dm-head">
         <h2>弹幕墙</h2>
         <span class="hint" id="dmCount"></span>
+        <button type="button" class="btn ghost mini" id="btnBonusNew" title="发一条置顶提问：学生弹幕接近标准答案可加分">＋置顶提问</button>
         <button type="button" class="btn ghost mini" id="btnDmPause" title="暂停 / 继续弹幕滚动">暂停</button>
       </div>
+      <div id="bonusPins" class="bonus-pins" hidden></div>
       <div class="dm-wall" id="dmWall" aria-label="弹幕墙">
         <div class="dm-empty" id="dmEmpty">弹幕上墙后会在这里飞过，下方保留最新几条。</div>
         <div class="dm-lanes" id="dmLanes" aria-hidden="true"></div>
@@ -140,16 +143,53 @@
       <div id="stuList" class="stu-list"><div class="empty small">还没有学生加入</div></div>
 
       <div class="roster-box">
-        <label class="btn ghost file-btn">导入名单（选课名单.json / CSV）
-          <input id="rosterFile" type="file" accept=".json,.csv,text/plain" hidden>
+        <label class="btn ghost file-btn">导入名单（Excel / CSV / JSON）
+          <input id="rosterFile" type="file" accept=".json,.csv,.txt,.xlsx,.xls,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
         </label>
-        <div class="hint" id="rosterMsg">导入后按「学号 + 姓名」核验；不导入则只校验学号格式并标注未核验。</div>
+        <div class="hint" id="rosterMsg">支持 Excel(.xlsx/.xls)、CSV(UTF-8/GBK)、选课名单.json，自动识别「学号 / 姓名」列；导入后按「学号 + 姓名」核验。</div>
       </div>
     </section>
   </main>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- 置顶提问（弹幕加分） -->
+<div id="bonusModal" class="st-overlay" hidden>
+  <div class="st-dialog" role="dialog" aria-modal="true" aria-label="置顶提问加分">
+    <div class="st-dialog-head"><b>置顶提问（弹幕加分）</b><button type="button" class="btn ghost mini" data-close="bonusModal">关闭</button></div>
+    <form id="bonusForm" autocomplete="off">
+      <label class="field"><span>提问（置顶显示在弹幕墙，学生手机同步可见）</span>
+        <input id="bonusQ" type="text" maxlength="200" placeholder="例如：可行性分析的核心维度是哪一项？"></label>
+      <label class="field"><span>标准答案（学生弹幕与它相似度达到阈值即命中）</span>
+        <input id="bonusA" type="text" maxlength="100" placeholder="例如：经济可行性"></label>
+      <div class="bonus-row">
+        <label class="field tight"><span>相似度阈值（%）</span><input id="bonusTh" type="number" min="50" max="100" step="1" value="90"></label>
+        <label class="field tight"><span>名额（前 N 名）</span><input id="bonusQuota" type="number" min="1" max="50" step="1" value="10"></label>
+        <label class="field tight"><span>每次加分</span><input id="bonusPoints" type="number" min="0.5" max="10" step="0.5" value="1"></label>
+      </div>
+      <div class="hint">判定：弹幕归一化（去空格/标点、全角转半角）后，与标准答案完全相同或包含标准答案记 100%，否则按字符编辑距离折算；达到阈值且未超名额的前 N 名学生各记一次加分；同一学生同一题只加一次（防刷）。</div>
+      <div class="st-dialog-foot">
+        <button type="button" class="btn ghost" data-close="bonusModal">取消</button>
+        <button type="submit" class="btn primary" id="btnBonusSave">发布置顶提问</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 加分结算 -->
+<div id="settleModal" class="st-overlay" hidden>
+  <div class="st-dialog wide" role="dialog" aria-modal="true" aria-label="课堂结算">
+    <div class="st-dialog-head"><b>课堂结算（随堂题 + 弹幕置顶加分 + 在线）</b><button type="button" class="btn ghost mini" data-close="settleModal">关闭</button></div>
+    <div id="settleBody" class="settle-body"></div>
+    <div class="st-dialog-foot">
+      <button type="button" class="btn ghost" id="btnSettleCsv">导出结算 CSV</button>
+      <button type="button" class="btn primary" data-close="settleModal">关闭</button>
+    </div>
+  </div>
+</div>
+
 <script src="vendor/qrcode.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
 <script src="stage.js"></script>
 </body>
 </html>

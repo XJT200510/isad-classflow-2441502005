@@ -389,6 +389,95 @@ class QRServerTest(unittest.TestCase):
             pass
         self.assertTrue(ok, "未收到 question.new，已读: %r" % (lines[:10],))
 
+    # 11) 置顶提问加分（相似度 90% / 前 N 名 / 防重复）与综合结算（随堂题 + 弹幕加分 + 在线分）
+    def test_bonus_similarity_and_settlement(self):
+        # 相似度：归一化后相同 / 包含标准答案 / 编辑距离
+        self.assertEqual(srv.text_similarity("经济可行性。", srv.norm_text("经济可行性")), 1.0)
+        self.assertEqual(srv.text_similarity("我觉得是经济可行性", srv.norm_text("经济可行性")), 1.0)
+        self.assertGreaterEqual(srv.text_similarity("经济可行生", srv.norm_text("经济可行性")), 0.79)
+        self.assertLess(srv.text_similarity("完全不相干", srv.norm_text("经济可行性")), 0.9)
+
+        s = self.start("BONUS")
+        st, j1 = self.join(s["code"], "2440000001", "张三")
+        self.assertEqual(st, 200, j1)
+        st, j2 = self.join(s["code"], "2440000002", "李四")
+        self.assertEqual(st, 200, j2)
+        t1, t2 = j1["token"], j2["token"]
+
+        # 随堂题：张三答对，李四答错
+        st, pub = self.c.req("POST", "/api/questions", {
+            "sessionId": s["sessionId"], "stem": "可行性分析？", "options": ["A", "B"], "answerIndex": 1
+        })
+        self.assertEqual(st, 200, pub)
+        qid = pub["question"]["id"]
+        self.assertEqual(self.c.req("POST", "/api/answers", {"questionId": qid, "choice": 1}, token=t1)[0], 200)
+        self.assertEqual(self.c.req("POST", "/api/answers", {"questionId": qid, "choice": 0}, token=t2)[0], 200)
+
+        # 教师置顶提问：阈值 90%、名额 1（验证只取第一个命中）、+2 分
+        st, b = self.c.req("POST", "/api/bonus", {
+            "sessionId": s["sessionId"], "question": "可行性分析的核心维度是哪一项？",
+            "answer": "经济可行性", "threshold": 0.9, "quota": 1, "points": 2
+        })
+        self.assertEqual(st, 200, b)
+        self.assertEqual(b["bonus"]["quota"], 1)
+        self.assertEqual(b["bonus"]["answer"], "经济可行性")
+
+        # 学生 state 只看到提问，不泄露标准答案
+        st, st1 = self.c.req("GET", "/api/state?token=" + t1)
+        self.assertEqual(st, 200)
+        self.assertEqual(st1["bonus"][0]["question"], "可行性分析的核心维度是哪一项？")
+        self.assertNotIn("answer", st1["bonus"][0])
+
+        # 李四先发无关弹幕：不命中
+        st, d0 = self.c.req("POST", "/api/danmaku", {"text": "完全不相干"}, token=t2)
+        self.assertEqual(st, 200, d0)
+        self.assertEqual(d0["bonus"], [])
+
+        # 张三发「我觉得是经济可行性」→ 命中第 1 名 +2 分
+        st, d1 = self.c.req("POST", "/api/danmaku", {"text": "我觉得是经济可行性"}, token=t1)
+        self.assertEqual(st, 200, d1)
+        self.assertEqual(len(d1["bonus"]), 1)
+        self.assertEqual(d1["bonus"][0]["rank"], 1)
+        self.assertEqual(d1["bonus"][0]["points"], 2.0)
+
+        # 同一学生再发（换说法）不重复加分；李四达到阈值但名额已满（quota=1）也不加分
+        time.sleep(2.05)
+        st, d2 = self.c.req("POST", "/api/danmaku", {"text": "经济可行性"}, token=t1)
+        self.assertEqual(st, 200, d2)
+        self.assertEqual(d2["bonus"], [])
+        st, d3 = self.c.req("POST", "/api/danmaku", {"text": "经济可行性"}, token=t2)
+        self.assertEqual(st, 200, d3)
+        self.assertEqual(d3["bonus"], [])
+
+        # 综合结算：总分 = 随堂题答对（每题 1 分）+ 弹幕加分 + 在线分（上限 0.2，权重很小）
+        st, stl = self.c.req("GET", "/api/bonus/settlement?sessionId=" + s["sessionId"])
+        self.assertEqual(st, 200, stl)
+        rows = {r["studentId"]: r for r in stl["students"]}
+        a, c = rows["2440000001"], rows["2440000002"]
+        self.assertEqual(a["questionPoints"], 1.0)
+        self.assertEqual(a["correctCount"], 1)
+        self.assertEqual(a["bonusPoints"], 2.0)
+        self.assertEqual(a["bonusHits"], 1)
+        self.assertEqual(c["questionPoints"], 0.0)
+        self.assertEqual(c["bonusPoints"], 0.0)
+        self.assertLessEqual(a["onlinePoints"], srv.ONLINE_MAX_POINTS)
+        self.assertEqual(srv.ONLINE_MAX_POINTS, 0.2)
+        self.assertAlmostEqual(a["total"], round(a["questionPoints"] + a["bonusPoints"] + a["onlinePoints"], 2), places=2)
+        self.assertGreater(a["total"], c["total"])
+        self.assertEqual(stl["questions"][0]["awards"][0]["name"], "张三")
+
+        # 归档 summary 含 bonus（学号已 HMAC 假名化，姓名仅留姓氏；无明文完整学号）
+        with urllib.request.urlopen(self.base + "/api/archive?sessionId=" + s["sessionId"], timeout=8) as r:
+            z = zipfile.ZipFile(io.BytesIO(r.read()))
+        sf = [n for n in z.namelist() if n.endswith("summary.json")][0]
+        summ = json.loads(z.read(sf).decode("utf-8"))
+        self.assertIn("bonus", summ)
+        self.assertEqual(summ["bonus"]["questions"][0]["answer"], "经济可行性")
+        self.assertEqual(len(summ["bonus"]["questions"][0]["awards"]), 1)
+        blob = b"".join(z.read(n) for n in z.namelist()).decode("utf-8")
+        self.assertNotIn("2440000001", blob)
+        self.assertNotIn("2440000002", blob)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

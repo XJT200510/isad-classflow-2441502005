@@ -20,7 +20,8 @@
     refreshTimer: null,
     lastLanJson: "",
     dmSig: "",
-    pendingImage: ""
+    pendingImage: "",
+    settlement: null
   };
 
   function $(id) { return document.getElementById(id); }
@@ -337,7 +338,11 @@
     $("startView").hidden = false;
     $("btnRotate").hidden = true;
     $("btnArchive").hidden = true;
+    $("btnSettle").hidden = true;
     $("btnEnd").hidden = true;
+    if ($("bonusPins")) { $("bonusPins").hidden = true; $("bonusPins").innerHTML = ""; }
+    if ($("bonusModal")) $("bonusModal").hidden = true;
+    if ($("settleModal")) $("settleModal").hidden = true;
     $("onlinePill").hidden = true;
     $("startHint").textContent = msg || "";
     $("btnStart").disabled = false;
@@ -357,7 +362,7 @@
     if (!S.sessionId) return;
     try {
       S.es = new EventSource("/api/stream?teacher=1&sessionId=" + encodeURIComponent(S.sessionId));
-      ["ready", "online", "stats", "danmaku", "danmaku.update", "question", "participant", "settings"].forEach(function (ev) {
+      ["ready", "online", "stats", "danmaku", "danmaku.update", "question", "participant", "settings", "bonus"].forEach(function (ev) {
         S.es.addEventListener(ev, function () { scheduleRefresh(); });
       });
       S.es.addEventListener("session.ended", function () { onEnded("课堂已结束"); });
@@ -395,6 +400,7 @@
     $("liveView").hidden = false;
     $("btnRotate").hidden = false;
     $("btnArchive").hidden = false;
+    $("btnSettle").hidden = false;
     $("btnEnd").hidden = false;
     $("onlinePill").hidden = false;
     setJoinOpen(true);
@@ -468,6 +474,15 @@
     var dms = st.danmaku || [];
     var visibleDms = dms.filter(function (d) { return d.visible !== false; });
     $("dmCount").textContent = dms.length ? "共 " + dms.length + " 条" : "";
+
+    // 置顶提问（弹幕加分）
+    var pins = (st.bonus || []).filter(function (b) { return b.active !== false; });
+    $("bonusPins").hidden = pins.length === 0;
+    $("bonusPins").innerHTML = pins.map(function (b) {
+      return '<div class="bonus-pin"><span class="pin-tag">置顶提问</span><b class="pin-q">' + esc(b.question) + "</b>" +
+        '<span class="pin-meta">答案：' + esc(b.answer || "") + " · ≥" + Math.round((b.threshold || 0.9) * 100) + "% · +" + b.points + " 分 · 已命中 " + (b.awarded || 0) + "/" + b.quota + "</span>" +
+        '<button type="button" class="btn ghost mini" data-close-bonus="' + b.id + '">撤下</button></div>';
+    }).join("");
 
     // 弹幕墙：可见弹幕最多 10 条铺在 5 条泳道循环滚动；只在可见集合变化时重建（不打断滚动）
     var wallDms = visibleDms.slice(-10);
@@ -549,10 +564,123 @@
 
   function onEnd() {
     if (!S.sessionId) return;
-    if (!window.confirm("确定结束课堂？请先确认已导出归档；结束后学生手机将立即显示「已结束」。")) return;
-    api("POST", "/api/session/end", { sessionId: S.sessionId }).then(function () {
+    if (!window.confirm("确定结束课堂？请先确认已导出归档；结束后学生手机将立即显示「已结束」，并弹出综合结算（随堂题 + 弹幕加分 + 在线）。")) return;
+    var endSid = S.sessionId;
+    api("POST", "/api/session/end", { sessionId: endSid }).then(function () {
       onEnded("课堂已结束");
+      openSettle(endSid);           // 课程结束后自动结算
     }).catch(function (err) { toast((err && err.message) || "结束失败", 3500); });
+  }
+
+  /* ---------------- 置顶提问 + 综合结算（v1.11） ---------------- */
+  function openBonusModal() {
+    if (!S.sessionId) return;
+    $("bonusQ").value = ""; $("bonusA").value = "";
+    $("bonusTh").value = "90"; $("bonusQuota").value = "10"; $("bonusPoints").value = "1";
+    $("bonusModal").hidden = false;
+    setTimeout(function () { try { $("bonusQ").focus(); } catch (e) {} }, 30);
+  }
+  function onBonusSubmit(e) {
+    e.preventDefault();
+    if (!S.sessionId) return;
+    var q = $("bonusQ").value.trim(), a = $("bonusA").value.trim();
+    if (!q) { toast("请输入置顶提问", 2500); $("bonusQ").focus(); return; }
+    if (!a) { toast("请设置标准答案", 2500); $("bonusA").focus(); return; }
+    var th = Math.max(50, Math.min(100, parseInt($("bonusTh").value, 10) || 90)) / 100;
+    var quota = Math.max(1, Math.min(50, parseInt($("bonusQuota").value, 10) || 10));
+    var pts = Math.max(0.5, Math.min(10, parseFloat($("bonusPoints").value) || 1));
+    $("btnBonusSave").disabled = true;
+    api("POST", "/api/bonus", { sessionId: S.sessionId, question: q, answer: a, threshold: th, quota: quota, points: pts }).then(function () {
+      $("btnBonusSave").disabled = false;
+      $("bonusModal").hidden = true;
+      toast("已置顶提问：前 " + quota + " 名回答接近答案（≥" + Math.round(th * 100) + "%）各 +" + pts + " 分", 3800);
+      refreshState();
+    }).catch(function (err) {
+      $("btnBonusSave").disabled = false;
+      toast((err && err.message) || "发布失败", 3200);
+    });
+  }
+  function onBonusPinsClick(e) {
+    var b = e.target.closest ? e.target.closest("[data-close-bonus]") : null;
+    if (!b) return;
+    var id = parseInt(b.getAttribute("data-close-bonus"), 10);
+    if (!window.confirm("撤下这条置顶提问？已经记录的加分保留。")) return;
+    api("POST", "/api/bonus/close", { sessionId: S.sessionId, id: id }).then(function () {
+      toast("已撤下置顶提问");
+      refreshState();
+    }).catch(function (err) { toast((err && err.message) || "操作失败", 3000); });
+  }
+  function fmtSecs(sec) {
+    sec = Math.round(sec || 0);
+    if (sec < 60) return sec + " 秒";
+    var m = Math.floor(sec / 60), r = sec % 60;
+    return m + " 分" + (r ? " " + r + " 秒" : "");
+  }
+  function openSettle(sid) {
+    sid = sid || S.sessionId;
+    if (!sid) return;
+    $("settleModal").hidden = false;
+    $("settleBody").innerHTML = '<div class="hint">加载结算中…</div>';
+    api("GET", "/api/bonus/settlement?sessionId=" + encodeURIComponent(sid)).then(function (d) {
+      S.settlement = d;
+      renderSettle(d);
+    }).catch(function (err) {
+      $("settleBody").innerHTML = '<div class="hint">' + esc((err && err.message) || "加载失败") + "</div>";
+    });
+  }
+  function renderSettle(d) {
+    var rules = d.rules || {};
+    var html = '<div class="settle-rules"><b>计分规则</b>' +
+      "<span>随堂题：" + esc(rules.question || "") + "</span>" +
+      "<span>弹幕置顶：" + esc(rules.bonus || "") + "</span>" +
+      "<span>在线：" + esc(rules.online || "") + "</span>" +
+      "<span>本场：随堂题 " + (d.questionTotal || 0) + " 道 · 置顶提问 " + (d.bonusCount || 0) + " 条 · 弹幕加分 " + (d.awardCount || 0) + " 次</span></div>";
+    if (!d.students || !d.students.length) {
+      html += '<div class="empty small">还没有学生加入或作答</div>';
+    } else {
+      html += '<div class="settle-table-wrap"><table class="settle-table"><thead><tr>' +
+        "<th>#</th><th>学号</th><th>姓名</th><th>答题分</th><th>弹幕加分</th><th>在线分</th><th>总分</th></tr></thead><tbody>" +
+        d.students.map(function (st, i) {
+          return "<tr><td>" + (i + 1) + "</td><td>" + esc(st.studentId || "") + "</td><td>" + esc(st.name || "") + "</td>" +
+            '<td title="答对 ' + st.correctCount + " / " + st.questionTotal + ' 题">' + st.correctCount + "/" + st.questionTotal + "（+" + st.questionPoints + "）</td>" +
+            "<td>+" + st.bonusPoints + (st.bonusHits ? "（" + st.bonusHits + " 次）" : "") + "</td>" +
+            '<td title="在线 ' + fmtSecs(st.onlineSeconds) + '">+' + st.onlinePoints + "（" + fmtSecs(st.onlineSeconds) + "）</td>" +
+            "<td><b>" + st.total + "</b></td></tr>";
+        }).join("") + "</tbody></table></div>";
+    }
+    if (d.questions && d.questions.length) {
+      html += '<div class="settle-bonus"><b>弹幕置顶提问</b>' + d.questions.map(function (b) {
+        return '<div class="settle-bq"><b>' + esc(b.question) + '</b> <span class="hint">答案：' + esc(b.answer) + " · ≥" + Math.round(b.threshold * 100) + "% · +" + b.points + " 分 · 已命中 " + b.awarded + "/" + b.quota + "</span>" +
+          (b.awards && b.awards.length ? '<div class="hint">' + b.awards.map(function (a) {
+            return "#" + a.rank + " " + esc(a.name) + "（" + esc(a.text) + "，" + Math.round(a.similarity * 100) + "%）";
+          }).join("；") + "</div>" : "") + "</div>";
+      }).join("") + "</div>";
+    }
+    html += '<div class="hint" style="margin-top:8px">说明：弹幕加分只记给前 N 名且相似度达到阈值的学生（同一学生同一题只加一次）；在线分只是「参与门槛」，不与答对等权。</div>';
+    $("settleBody").innerHTML = html;
+  }
+  function csvCell(v) {
+    v = String(v == null ? "" : v);
+    return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  function exportSettleCsv() {
+    var d = S.settlement;
+    if (!d || !d.students) { toast("请先打开结算面板", 2500); return; }
+    var rows = [["排名", "学号", "姓名", "答题分", "答对题数", "随堂题总数", "弹幕加分", "弹幕命中次数", "在线秒数", "在线分", "总分"]];
+    d.students.forEach(function (st, i) {
+      rows.push([i + 1, st.studentId, st.name, st.questionPoints, st.correctCount, st.questionTotal, st.bonusPoints, st.bonusHits, st.onlineSeconds, st.onlinePoints, st.total]);
+    });
+    var csv = "\uFEFF" + rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n") + "\r\n";
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    var day = new Date();
+    function p2(n) { return (n < 10 ? "0" : "") + n; }
+    a.href = url;
+    a.download = "bonus-" + (d.room || S.room || "ISAD") + "-" + day.getFullYear() + "-" + p2(day.getMonth() + 1) + "-" + p2(day.getDate()) + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    toast("已导出结算 CSV");
   }
 
   function onArchive() {
@@ -715,6 +843,58 @@
     out.push(cur);
     return out.map(function (s) { return s.trim(); });
   }
+  function cellStr(v) {
+    if (v == null) return "";
+    if (typeof v === "number") return isFinite(v) ? String(Math.round(v)) : "";
+    return String(v).trim();
+  }
+  /* 从二维表（Excel 行 / CSV 行）识别学生：优先按表头「学号 / 姓名」列，缺表头则自动找 8–12 位数字列与其右侧非数字列 */
+  function studentsFromRows(rows) {
+    rows = (rows || []).map(function (r) { return (Array.isArray(r) ? r : [r]).map(cellStr); })
+      .filter(function (r) { return r.some(function (c) { return c !== ""; }); });
+    if (!rows.length) return [];
+    var hdr = -1, iSid = -1, iName = -1;
+    for (var h = 0; h < Math.min(rows.length, 8); h++) {
+      var a = -1, b = -1;
+      rows[h].forEach(function (c, i) {
+        if (a < 0 && /学\s*号|student[\s_]*id/i.test(c)) a = i;
+        if (b < 0 && /姓\s*名|name/i.test(c)) b = i;
+      });
+      if (a >= 0 || b >= 0) { hdr = h; iSid = a; iName = b; break; }
+    }
+    var start = hdr >= 0 ? hdr + 1 : 0;
+    if (iSid < 0) {
+      for (var r1 = start; r1 < Math.min(rows.length, start + 8) && iSid < 0; r1++) {
+        for (var c1 = 0; c1 < rows[r1].length; c1++) {
+          if (/^\d{8,12}$/.test(rows[r1][c1])) { iSid = c1; break; }
+        }
+      }
+    }
+    if (iSid < 0) return [];
+    if (iName < 0) {
+      for (var r3 = start; r3 < rows.length && iName < 0; r3++) {
+        for (var c3 = iSid + 1; c3 < rows[r3].length; c3++) {
+          var t3 = rows[r3][c3];
+          if (t3 && !/^\d{8,12}$/.test(t3) && !/^[\d.\-]+$/.test(t3)) { iName = c3; break; }
+        }
+        if (iName < 0) {
+          for (var c4 = iSid - 1; c4 >= 0; c4--) {
+            var t4 = rows[r3][c4];
+            if (t4 && !/^\d{8,12}$/.test(t4) && !/^[\d.\-]+$/.test(t4)) { iName = c4; break; }
+          }
+        }
+      }
+      if (iName < 0) iName = iSid === 0 ? 1 : 0;
+    }
+    var out = [];
+    for (var r = start; r < rows.length; r++) {
+      var cells = rows[r];
+      var sid = String(cells[iSid] || "").replace(/\.0+$/, "").replace(/\s+/g, "");
+      var nm = String(cells[iName] || "").replace(/\s+/g, "");
+      if (/^\d{8,12}$/.test(sid) && nm && !/学\s*号|姓\s*名/.test(nm)) out.push({ studentId: sid, name: nm });
+    }
+    return out;
+  }
   function parseRoster(text, filename) {
     text = String(text || "").replace(/^\uFEFF/, "");
     var students = [];
@@ -729,39 +909,46 @@
             name: String(it.姓名 || it.name || it.displayName || "").trim()
           };
         }).filter(function (x) { return /^\d{8,12}$/.test(x.studentId) && x.name; });
-        return students;
+        if (students.length) return students;
       }
-    } catch (e) { /* 不是 JSON，按 CSV 处理 */ }
-    var lines = text.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    } catch (e) { /* 不是 JSON，按表格处理 */ }
+    var lines = text.split(/\r?\n/).filter(function (s) { return s.trim() !== ""; });
     if (!lines.length) return [];
-    var sep = lines[0].indexOf("\t") > -1 ? "\t" : ",";
-    var header = parseCSVLine(lines[0], sep);
-    var iSid = -1, iName = -1;
-    header.forEach(function (h, i) {
-      if (iSid < 0 && /学号|student.?id/i.test(h)) iSid = i;
-      if (iName < 0 && /姓名|name/i.test(h)) iName = i;
-    });
-    var start = 0;
-    if (iSid < 0 && iName < 0) { iSid = 0; iName = 1; start = 0; }
-    else start = 1;
-    if (iSid < 0) iSid = 0;
-    if (iName < 0) iName = 1;
-    for (var r = start; r < lines.length; r++) {
-      var cells = parseCSVLine(lines[r], sep);
-      var sid = String(cells[iSid] || "").replace(/\s+/g, "");
-      var nm = String(cells[iName] || "").trim();
-      if (/^\d{8,12}$/.test(sid) && nm) students.push({ studentId: sid, name: nm });
-    }
-    return students;
+    var sep = lines[0].indexOf("\t") > -1 ? "\t" : (lines[0].indexOf(",") > -1 ? "," : (lines[0].indexOf(";") > -1 ? ";" : ","));
+    var rows = lines.map(function (ln) { return parseCSVLine(ln, sep); });
+    return studentsFromRows(rows);
+  }
+  function decodeUploadedText(buf) {
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) {}
+    try { return new TextDecoder("gbk").decode(buf); } catch (e) {}
+    return new TextDecoder("utf-8").decode(buf);
   }
   function onRosterFile(e) {
     var f = e.target.files && e.target.files[0];
     if (!f) return;
+    var isXls = /\.(xlsx|xls)$/i.test(f.name || "");
     var reader = new FileReader();
+    reader.onerror = function () { toast("读取名单文件失败", 3200); };
     reader.onload = function () {
-      var students = parseRoster(String(reader.result || ""), f.name);
+      var students = [];
+      try {
+        var bytes = new Uint8Array(reader.result);
+        var head2 = bytes.length >= 2 ? String.fromCharCode(bytes[0], bytes[1]) : "";
+        if (isXls || head2 === "PK") {
+          if (!window.XLSX) { toast("Excel 解析库未加载，请改用 CSV / JSON", 3600); return; }
+          var wb = window.XLSX.read(bytes, { type: "array" });
+          var ws = wb.Sheets[wb.SheetNames[0]];
+          var rows = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true });
+          students = studentsFromRows(rows);
+        } else {
+          students = parseRoster(decodeUploadedText(bytes.buffer || bytes), f.name);
+        }
+      } catch (err) {
+        toast("名单解析失败：" + ((err && err.message) || "格式不支持"), 3800);
+        return;
+      }
       if (!students.length) {
-        toast("没解析到学生：需要「学号 / 姓名」两列（CSV 或 选课名单.json）", 3800);
+        toast("没解析到学生：需要包含「学号」「姓名」两列（支持 Excel .xlsx/.xls、CSV、选课名单.json；CSV 支持 UTF-8/GBK）", 4400);
         return;
       }
       api("POST", "/api/roster", { students: students, replace: true }).then(function (res) {
@@ -770,7 +957,7 @@
         refreshState();
       }).catch(function (err) { toast((err && err.message) || "导入失败", 3500); });
     };
-    reader.readAsText(f, "utf-8");
+    reader.readAsArrayBuffer(f);
     e.target.value = "";
   }
 
@@ -796,6 +983,20 @@
     $("dmList").addEventListener("click", onDmListClick);
     $("stuList").addEventListener("click", onStuListClick);
     $("rosterFile").addEventListener("change", onRosterFile);
+    $("btnSettle").addEventListener("click", function () { openSettle(); });
+    $("btnBonusNew").addEventListener("click", openBonusModal);
+    $("bonusForm").addEventListener("submit", onBonusSubmit);
+    $("bonusPins").addEventListener("click", onBonusPinsClick);
+    $("btnSettleCsv").addEventListener("click", exportSettleCsv);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function (b) {
+      b.addEventListener("click", function () {
+        var t = $(b.getAttribute("data-close"));
+        if (t) t.hidden = true;
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".st-overlay"), function (ov) {
+      ov.addEventListener("click", function (e) { if (e.target === ov) ov.hidden = true; });
+    });
     $("ipSelect").addEventListener("change", function (e) {
       S.ip = e.target.value;
       try { localStorage.setItem(LS_IP, S.ip); } catch (err) {}

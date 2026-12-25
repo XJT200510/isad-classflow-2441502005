@@ -35,12 +35,13 @@ import sys
 import threading
 import time
 import traceback
+import unicodedata
 import urllib.parse
 import webbrowser
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.10.0"
+VERSION = "1.11.0"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(ROOT, "classroom.db")
 
@@ -57,6 +58,14 @@ QUESTION_BODY_LIMIT = 3 * 1024 * 1024   # 发题可带图片（data URL base64�
 IMAGE_MAX_BYTES = 1200 * 1024           # 图片二进制上限 1.2 MB
 ROSTER_BODY_LIMIT = 512 * 1024
 SSE_HEARTBEAT = 12.0
+# 弹幕置顶提问加分（默认：相似度阈值 90%、前 10 名、每题 +1 分）
+BONUS_THRESHOLD_DEFAULT = 0.9
+BONUS_QUOTA_DEFAULT = 10
+BONUS_POINTS_DEFAULT = 1.0
+# 结算：在线分只是「参与门槛」，不与学习证据等权（参考形成性评价：出勤通常仅占 5% 左右）
+# 在线满 60 秒得 0.2 分，按秒折算，上限 0.2 分
+ONLINE_FULL_SECONDS = 60.0
+ONLINE_MAX_POINTS = 0.2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions(
@@ -127,6 +136,35 @@ CREATE TABLE IF NOT EXISTS meta(
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+-- v1.11 弹幕置顶提问 + 加分记录
+CREATE TABLE IF NOT EXISTS bonus(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL,
+  question TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  answer_norm TEXT NOT NULL,
+  threshold REAL NOT NULL DEFAULT 0.9,
+  quota INTEGER NOT NULL DEFAULT 10,
+  points REAL NOT NULL DEFAULT 1,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bonus_session ON bonus(session_id, active);
+CREATE TABLE IF NOT EXISTS bonus_awards(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL,
+  bonus_id INTEGER NOT NULL,
+  student_id TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  danmaku_id INTEGER,
+  text TEXT NOT NULL,
+  similarity REAL NOT NULL,
+  rank INTEGER NOT NULL,
+  points REAL NOT NULL,
+  created_at REAL NOT NULL,
+  UNIQUE(bonus_id, student_id)
+);
 """
 
 # 只对外提供这几个前端资源，避免把仓库其他内容暴露到局域网
@@ -138,6 +176,7 @@ STATIC_FILES = {
     "/s.js": ("s.js", "application/javascript; charset=utf-8"),
     "/qr-student.css": ("qr-student.css", "text/css; charset=utf-8"),
     "/vendor/qrcode.js": ("vendor/qrcode.js", "application/javascript; charset=utf-8"),
+    "/vendor/xlsx.full.min.js": ("vendor/xlsx.full.min.js", "application/javascript; charset=utf-8"),
 }
 
 
@@ -195,6 +234,45 @@ def clean_image(raw):
         raise ApiError(400, "image_too_large", "图片过大（需 ≤ 1.2 MB，请压缩后重试）")
     mime = "jpeg" if m.group(1) == "jpg" else m.group(1)
     return "data:image/%s;base64,%s" % (mime, base64.b64encode(blob).decode("ascii"))
+
+
+def norm_text(s):
+    """文本归一化：NFKC、小写、去空白与标点符号（用于答案相似度）。"""
+    t = unicodedata.normalize("NFKC", str(s or "")).lower()
+    t = re.sub(r"[\s\u3000]+", "", t)
+    t = re.sub(r"[^\w\u3400-\u9fff]+", "", t)
+    return t
+
+
+def levenshtein(a, b):
+    if a == b:
+        return 0
+    if not a:
+        return len(b)
+    if not b:
+        return len(a)
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (0 if ca == cb else 1)))
+        prev = cur
+    return prev[-1]
+
+
+def text_similarity(text, norm_answer):
+    """弹幕内容与标准答案的接近程度（0~1）：
+    归一化后完全相同 → 1；标准答案（≥2 字）完整出现在弹幕里 → 1；
+    否则 1 - 编辑距离 / 较长长度（字符级 Levenshtein）。"""
+    c = norm_text(text)
+    a = norm_answer or ""
+    if not a or not c:
+        return 0.0
+    if c == a:
+        return 1.0
+    if len(a) >= 2 and a in c:
+        return 1.0
+    return max(0.0, 1.0 - levenshtein(c, a) / float(max(len(c), len(a))))
 
 
 def get_lan_ips():
@@ -343,6 +421,9 @@ class ClassroomApp:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(questions)").fetchall()}
         if "image_data" not in cols:
             conn.execute("ALTER TABLE questions ADD COLUMN image_data TEXT NOT NULL DEFAULT ''")
+        pcols = {r[1] for r in conn.execute("PRAGMA table_info(participants)").fetchall()}
+        if "online_seconds" not in pcols:
+            conn.execute("ALTER TABLE participants ADD COLUMN online_seconds REAL NOT NULL DEFAULT 0")
 
     def qone(self, sql, args=()):
         with self.lock:
@@ -369,6 +450,15 @@ class ClassroomApp:
                 return cur
             finally:
                 conn.close()
+
+    def _touch_participant(self, p, now):
+        """记录在线心跳并累计在线时长：间隔在 15 秒内按间隔累加（单次上限 10 秒），长时间离开不计。"""
+        last = p["last_seen_at"] or 0
+        delta = 0.0
+        if last and 0 < now - last <= 15:
+            delta = min(now - last, 10.0)
+        self.qexec("UPDATE participants SET last_seen_at=?, online_seconds=online_seconds+? WHERE id=?",
+                   (now, delta, p["id"]))
 
     def _load_default_roster(self):
         path = os.path.join(self.root, "选课名单.json")
@@ -613,7 +703,7 @@ class ClassroomApp:
         now = time.time()
         live = p["s_status"] == "active" and p["s_expires_at"] > now
         if live:
-            self.qexec("UPDATE participants SET last_seen_at=? WHERE id=?", (now, p["id"]))
+            self._touch_participant(p, now)
         try:
             settings = json.loads(p["s_settings"] or "{}")
         except Exception:
@@ -634,6 +724,7 @@ class ClassroomApp:
             },
             "currentQuestion": self.student_question_view(q) if q else None,
             "myAnswer": my_ans,
+            "bonus": self.bonus_active(p["session_id"], False),
         }
         if reveal and q and my_ans is not None:
             out["answerIndex"] = int(q["answer_index"])
@@ -772,7 +863,7 @@ class ClassroomApp:
                 )
         except sqlite3.IntegrityError:
             raise ApiError(409, "already_answered", "已提交过该题")
-        self.qexec("UPDATE participants SET last_seen_at=? WHERE id=?", (now, p["id"]))
+        self._touch_participant(p, now)
         self.hub.publish(row["id"], "stats", self.compute_stats(row["id"], q), roles=("teacher",))
         out = {"ok": True, "questionId": q["id"], "choice": ch}
         settings = self._settings(row)
@@ -782,6 +873,195 @@ class ClassroomApp:
             out["revealed"] = True
             out["answerIndex"] = ans
         return out
+
+    # ---------- 置顶提问加分（v1.11） ----------
+    def _bonus_public(self, b, with_answer=False):
+        out = {
+            "id": b["id"],
+            "question": b["question"],
+            "threshold": b["threshold"],
+            "quota": b["quota"],
+            "points": b["points"],
+            "active": bool(b["active"]),
+            "createdAt": b["created_at"],
+            "awarded": self.qone("SELECT COUNT(*) AS n FROM bonus_awards WHERE bonus_id=?", (b["id"],))["n"],
+        }
+        if with_answer:
+            out["answer"] = b["answer"]
+            out["awards"] = [
+                {"studentId": a["student_id"], "name": a["display_name"], "rank": a["rank"],
+                 "similarity": a["similarity"], "text": a["text"], "points": a["points"], "createdAt": a["created_at"]}
+                for a in self.qall("SELECT * FROM bonus_awards WHERE bonus_id=? ORDER BY rank", (b["id"],))
+            ]
+        return out
+
+    def bonus_active(self, sid, with_answer=False):
+        return [self._bonus_public(b, with_answer)
+                for b in self.qall("SELECT * FROM bonus WHERE session_id=? AND active=1 ORDER BY id", (sid,))]
+
+    def create_bonus(self, sid, payload):
+        row = self._ensure_active(self._session_row(sid))
+        question = str(payload.get("question") or "").strip()
+        answer = str(payload.get("answer") or "").strip()
+        if not question:
+            raise ApiError(400, "invalid_bonus", "请输入置顶提问")
+        if len(question) > 200:
+            raise ApiError(400, "invalid_bonus", "提问过长（最多 200 字）")
+        if not answer:
+            raise ApiError(400, "invalid_bonus", "请设置标准答案")
+        if len(answer) > 100:
+            raise ApiError(400, "invalid_bonus", "标准答案过长（最多 100 字）")
+        an = norm_text(answer)
+        if not an:
+            raise ApiError(400, "invalid_bonus", "标准答案不能只有标点或空格")
+        try:
+            threshold = float(payload.get("threshold", BONUS_THRESHOLD_DEFAULT))
+        except Exception:
+            threshold = BONUS_THRESHOLD_DEFAULT
+        threshold = max(0.5, min(1.0, threshold))
+        try:
+            quota = int(payload.get("quota", BONUS_QUOTA_DEFAULT))
+        except Exception:
+            quota = BONUS_QUOTA_DEFAULT
+        quota = max(1, min(50, quota))
+        try:
+            points = float(payload.get("points", BONUS_POINTS_DEFAULT))
+        except Exception:
+            points = BONUS_POINTS_DEFAULT
+        points = max(0.5, min(10.0, points))
+        now = time.time()
+        with self.lock:
+            conn = self.connect()
+            try:
+                cur = conn.execute(
+                    "INSERT INTO bonus(session_id, question, answer, answer_norm, threshold, quota, points, active, created_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?)",
+                    (row["id"], question, answer, an, threshold, quota, points, 1, now),
+                )
+                conn.commit()
+                bid = cur.lastrowid
+            finally:
+                conn.close()
+        b = self.qone("SELECT * FROM bonus WHERE id=?", (bid,))
+        self.hub.publish(row["id"], "bonus", {"action": "created", "id": bid}, roles=("teacher", "student"))
+        return {"bonus": self._bonus_public(b, True)}
+
+    def close_bonus(self, sid, bid):
+        row = self._session_row(sid)
+        try:
+            bid = int(bid)
+        except Exception:
+            raise ApiError(400, "invalid_bonus", "参数无效")
+        b = self.qone("SELECT * FROM bonus WHERE id=? AND session_id=?", (bid, row["id"]))
+        if not b:
+            raise ApiError(404, "bonus_not_found", "置顶提问不存在")
+        self.qexec("UPDATE bonus SET active=0 WHERE id=?", (b["id"],))
+        self.hub.publish(row["id"], "bonus", {"action": "closed", "id": b["id"]}, roles=("teacher", "student"))
+        return {"ok": True, "id": b["id"]}
+
+    def _check_bonus(self, sid, participant, dm_id, content, now):
+        """弹幕入队后判断能否命中置顶提问：相似度 ≥ 阈值、该生未命中过、名额未满 → 按时间顺序占名次。"""
+        out = []
+        for b in self.qall("SELECT * FROM bonus WHERE session_id=? AND active=1 ORDER BY id", (sid,)):
+            if self.qone("SELECT 1 AS x FROM bonus_awards WHERE bonus_id=? AND student_id=?",
+                         (b["id"], participant["student_id"])):
+                continue
+            cnt = self.qone("SELECT COUNT(*) AS n FROM bonus_awards WHERE bonus_id=?", (b["id"],))["n"]
+            if cnt >= b["quota"]:
+                continue
+            sim = text_similarity(content, b["answer_norm"])
+            if sim + 1e-9 < b["threshold"]:
+                continue
+            rank = cnt + 1
+            try:
+                self.qexec(
+                    "INSERT INTO bonus_awards(session_id, bonus_id, student_id, display_name, danmaku_id, text, similarity, rank, points, created_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (sid, b["id"], participant["student_id"], participant["display_name"], dm_id,
+                     content, round(sim, 4), rank, b["points"], now),
+                )
+            except sqlite3.IntegrityError:
+                continue
+            out.append({"bonusId": b["id"], "question": b["question"], "points": b["points"],
+                        "rank": rank, "quota": b["quota"], "similarity": round(sim, 4)})
+        return out
+
+    def settlement(self, sid):
+        """课程结算：总分 = 随堂题答对得分（每题 1 分）+ 弹幕置顶加分 + 在线分（满 60 秒计 1 分，按秒折算）。"""
+        row = self._session_row(sid)
+        now = time.time()
+        qs = self.qall("SELECT * FROM questions WHERE session_id=? ORDER BY id", (row["id"],))
+        qmap = {q["id"]: q for q in qs}
+        ans = self.qall("SELECT * FROM answers WHERE session_id=? ORDER BY id", (row["id"],))
+        parts = self.qall("SELECT * FROM participants WHERE session_id=? ORDER BY joined_at", (row["id"],))
+        bs = self.qall("SELECT * FROM bonus WHERE session_id=? ORDER BY id", (row["id"],))
+        bmap = {b["id"]: b for b in bs}
+
+        students = {}
+
+        def stu(sid_key, name):
+            if sid_key not in students:
+                students[sid_key] = {
+                    "studentId": sid_key, "name": name,
+                    "answeredCount": 0, "correctCount": 0, "questionPoints": 0.0,
+                    "bonusPoints": 0.0, "bonusHits": 0,
+                    "onlineSeconds": 0.0, "onlinePoints": 0.0, "total": 0.0,
+                    "details": {"questions": [], "bonus": []},
+                }
+            return students[sid_key]
+
+        for p in parts:
+            st = stu(p["student_id"], p["display_name"])
+            st["onlineSeconds"] = round(float(p["online_seconds"] or 0.0), 1)
+            st["onlinePoints"] = round(min(ONLINE_MAX_POINTS, st["onlineSeconds"] / ONLINE_FULL_SECONDS * ONLINE_MAX_POINTS), 2)
+
+        for a in ans:
+            q = qmap.get(a["question_id"])
+            if not q:
+                continue
+            st = stu(a["student_id"], "")
+            correct = int(a["choice"]) == int(q["answer_index"])
+            st["answeredCount"] += 1
+            if correct:
+                st["correctCount"] += 1
+            ch = int(a["choice"])
+            st["details"]["questions"].append({
+                "questionId": q["id"], "stem": q["stem"], "choice": "ABCDEF"[ch] if 0 <= ch < 6 else str(ch),
+                "correct": correct, "points": 1.0 if correct else 0.0, "at": a["created_at"],
+            })
+
+        for aw in self.qall("SELECT * FROM bonus_awards WHERE session_id=? ORDER BY bonus_id, rank", (row["id"],)):
+            b = bmap.get(aw["bonus_id"])
+            st = stu(aw["student_id"], aw["display_name"])
+            st["bonusHits"] += 1
+            st["bonusPoints"] = round(st["bonusPoints"] + float(aw["points"]), 2)
+            st["details"]["bonus"].append({
+                "bonusId": aw["bonus_id"], "question": b["question"] if b else "",
+                "answer": b["answer"] if b else "", "rank": aw["rank"], "quota": b["quota"] if b else 0,
+                "similarity": aw["similarity"], "text": aw["text"], "points": aw["points"], "at": aw["created_at"],
+            })
+
+        q_total = len(qs)
+        for st in students.values():
+            st["questionPoints"] = float(st["correctCount"])
+            st["total"] = round(st["questionPoints"] + st["bonusPoints"] + st["onlinePoints"], 2)
+            st["questionTotal"] = q_total
+
+        ranked = sorted(students.values(), key=lambda x: (-x["total"], -x["correctCount"], x["studentId"]))
+        questions = [self._bonus_public(b, True) for b in bs]
+        return {
+            "sessionId": row["id"], "room": row["room"], "generatedAt": now,
+            "rules": {
+                "question": "随堂题答对 1 题得 1 分",
+                "bonus": "弹幕命中置顶提问：按老师设置加分（默认 +1 分/题，前 10 名）",
+                "online": "在线只是参与分：在线满 %d 秒得 %s 分（按秒折算，上限 %s 分，不与答对等权）" % (int(ONLINE_FULL_SECONDS), ONLINE_MAX_POINTS, ONLINE_MAX_POINTS),
+            },
+            "questionTotal": q_total,
+            "bonusCount": len(bs),
+            "awardCount": sum(q["awarded"] for q in questions),
+            "questions": questions,
+            "students": ranked,
+        }
 
     # ---------- 弹幕 ----------
     def send_danmaku(self, token, text):
@@ -824,7 +1104,12 @@ class ClassroomApp:
             "createdAt": now,
         }
         self.hub.publish(row["id"], "danmaku", payload, roles=("teacher",))
-        return {"ok": True, "id": did, "displayName": disp, "createdAt": now}
+        self._touch_participant(p, now)
+        # 置顶提问加分：与标准答案相似度达到阈值、且未超过名额的前 N 名学生记一次加分
+        awards = self._check_bonus(row["id"], p, did, content, now)
+        if awards:
+            self.hub.publish(row["id"], "bonus", {"action": "awarded"}, roles=("teacher", "student"))
+        return {"ok": True, "id": did, "displayName": disp, "createdAt": now, "bonus": awards}
 
     def hide_danmaku(self, sid, did, visible):
         row = self._session_row(sid)
@@ -943,6 +1228,27 @@ class ClassroomApp:
         chain_src = (prev_chain or "") + "|" + date_str + "|" + "|".join(
             f["name"] + ":" + f["sha256"] for f in file_meta)
         chain_hash = hashlib.sha256(chain_src.encode("utf-8")).hexdigest()
+        # 置顶提问加分 + 综合结算（归档口径：学号 HMAC 假名化 + 姓名仅留姓氏）
+        stl = self.settlement(row["id"])
+        bonus_arc = {
+            "rules": stl["rules"],
+            "questions": [
+                {"id": b["id"], "question": b["question"], "answer": b["answer"], "threshold": b["threshold"],
+                 "quota": b["quota"], "points": b["points"],
+                 "awards": [
+                     {"id": pid(a["studentId"]), "name": mask(a["name"]), "rank": a["rank"],
+                      "similarity": a["similarity"], "text": a["text"], "points": a["points"]}
+                     for a in b["awards"]
+                 ]}
+                for b in stl["questions"]
+            ],
+            "students": [
+                {"id": pid(s["studentId"]), "name": mask(s["name"]), "total": s["total"],
+                 "questionPoints": s["questionPoints"], "correctCount": s["correctCount"],
+                 "bonusPoints": s["bonusPoints"], "onlineSeconds": s["onlineSeconds"], "onlinePoints": s["onlinePoints"]}
+                for s in stl["students"]
+            ],
+        }
         summary = {
             "room": row["room"],
             "sessionId": row["id"],
@@ -955,6 +1261,7 @@ class ClassroomApp:
             "prevChainHash": prev_chain,
             "chainHash": chain_hash,
             "archiveId": chain_hash[:12],
+            "bonus": bonus_arc,
         }
         files["summary.json"] = json.dumps(summary, ensure_ascii=False, indent=2)
         folder = "classroom-data/%s/%s/" % (date_str, row["room"])
@@ -1045,6 +1352,7 @@ class ClassroomApp:
                 for p in participants
             ],
             "online": len(online),
+            "bonus": self.bonus_active(row["id"], True),
             "roster": {"loaded": roster_n},
             "serverNow": now,
         }
@@ -1186,6 +1494,11 @@ class Handler(BaseHTTPRequestHandler):
                 rows = self.app.get_roster()
                 self._send_json(200, {"loaded": len(rows), "students": rows})
                 return
+            if path == "/api/bonus/settlement":
+                self._require_teacher()
+                vals = urllib.parse.parse_qs(query)
+                self._send_json(200, self.app.settlement((vals.get("sessionId") or [""])[0]))
+                return
             if path == "/api/archive":
                 self._require_teacher()
                 vals = urllib.parse.parse_qs(query)
@@ -1267,6 +1580,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/danmaku/hide":
                 self._require_teacher()
                 self._send_json(200, self.app.hide_danmaku(body.get("sessionId"), body.get("id"), bool(body.get("visible", False))))
+                return
+            if path == "/api/bonus":
+                self._require_teacher()
+                self._send_json(200, self.app.create_bonus(body.get("sessionId"), body))
+                return
+            if path == "/api/bonus/close":
+                self._require_teacher()
+                self._send_json(200, self.app.close_bonus(body.get("sessionId"), body.get("id")))
                 return
             self._send_json(404, {"error": {"code": "not_found", "message": "接口不存在"}})
         except ApiError as e:
