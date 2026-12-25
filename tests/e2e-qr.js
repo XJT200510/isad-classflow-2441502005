@@ -255,24 +255,31 @@ async function waitFor(fn, timeout, label) {
   }));
   rec("学生刷新后恢复身份与已答状态", stAfter.state.indexOf("已提交") > -1 && stAfter.me === "张伟（2001）", JSON.stringify(stAfter));
 
-  // 课堂码 / 二维码可收起并恢复（教师可关掉，不必一直展示）
+  // 课堂码 / 二维码可收起并恢复：收起后左栏让出，中栏题目区与右栏弹幕墙放大
+  const mid0 = await A.evaluate(() => document.querySelector(".col.mid").getBoundingClientRect().width);
+  const rgt0 = await A.evaluate(() => document.querySelector(".col.right").getBoundingClientRect().width);
   await A.click("#btnHideJoin");
   await waitFor(async () => await A.evaluate(() =>
     document.getElementById("joinPanel").hidden &&
-    !document.getElementById("joinCollapsed").hidden &&
-    document.getElementById("classCode").offsetParent === null), 4000, "收起课堂码面板");
+    document.getElementById("liveView").classList.contains("join-off") &&
+    document.querySelector(".col.left").offsetParent === null), 4000, "收起课堂码面板");
   const collapsedOk = await A.evaluate(() => {
     const btn = document.getElementById("btnShowJoin");
-    return !!btn && btn.getBoundingClientRect().width > 80 &&
+    return !!btn && !btn.hidden && btn.getBoundingClientRect().width > 80 &&
       document.getElementById("qrBox").offsetParent === null;
   });
+  const mid1 = await A.evaluate(() => document.querySelector(".col.mid").getBoundingClientRect().width);
+  const rgt1 = await A.evaluate(() => document.querySelector(".col.right").getBoundingClientRect().width);
   await A.screenshot({ path: path.join(SHOTS, "qr-09-join-collapsed.png") });
   await A.click("#btnShowJoin");
   await waitFor(async () => await A.evaluate(() =>
     !document.getElementById("joinPanel").hidden &&
-    document.getElementById("joinCollapsed").hidden), 4000, "恢复课堂码面板");
+    !document.getElementById("liveView").classList.contains("join-off") &&
+    document.querySelector(".col.left").offsetParent !== null), 4000, "恢复课堂码面板");
   const codeBack = (await A.textContent("#classCode")).trim();
-  rec("课堂码/二维码可收起并恢复", collapsedOk && codeBack === newCode, "收起后码与二维码均不可见；恢复后 code=" + codeBack);
+  rec("课堂码/二维码可收起并恢复（其余区域放大）",
+    collapsedOk && codeBack === newCode && mid1 > mid0 + 40 && rgt1 > rgt0 + 40,
+    "收起后 中栏 " + Math.round(mid0) + "→" + Math.round(mid1) + "px、右栏 " + Math.round(rgt0) + "→" + Math.round(rgt1) + "px；恢复后 code=" + codeBack);
 
   // 导出归档 zip
   const [dl] = await Promise.all([A.waitForEvent("download", { timeout: 8000 }), A.click("#btnArchive")]);

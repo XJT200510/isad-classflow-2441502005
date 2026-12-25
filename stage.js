@@ -232,12 +232,13 @@
   function clearSaved() {
     try { localStorage.removeItem(LS); } catch (e) {}
   }
-  // 课堂码 / 二维码面板：默认展开，教师可收起（收起后不显示码与二维码，已加入学生不受影响）
+  // 课堂码 / 二维码面板：默认展开，教师可收起；收起后左栏整体让出，中栏题目区与右栏弹幕墙自动放大
   function setJoinOpen(open) {
-    var p = $("joinPanel"), c = $("joinCollapsed");
-    if (!p || !c) return;
+    var p = $("joinPanel"), g = $("liveView"), b = $("btnShowJoin");
+    if (!p || !g || !b) return;
     p.hidden = !open;
-    c.hidden = !!open;
+    g.classList.toggle("join-off", !open);
+    b.hidden = !!open;
   }
   function showStart(msg) {
     $("liveView").hidden = true;
@@ -248,6 +249,7 @@
     $("onlinePill").hidden = true;
     $("startHint").textContent = msg || "";
     $("btnStart").disabled = false;
+    setJoinOpen(true);
     S.dmSeen = {};
     S.dmPills = {};
     S.dmLaneFree = [0, 0, 0, 0, 0];

@@ -16,6 +16,7 @@
     <span class="pill online" id="onlinePill" hidden>在线 0</span>
     <button type="button" class="btn ghost" id="btnArchive" hidden>导出归档</button>
     <button type="button" class="btn ghost" id="btnRotate" hidden>刷新课堂码</button>
+    <button type="button" class="btn primary" id="btnShowJoin" hidden>显示课堂码</button>
     <button type="button" class="btn danger" id="btnEnd" hidden>结束课堂</button>
   </header>
 
@@ -60,11 +61,6 @@
           <span>二维码使用的网络地址</span>
           <select id="ipSelect"></select>
         </label>
-      </div>
-      <div id="joinCollapsed" class="join-collapsed" hidden>
-        <div class="label">课堂码 / 二维码已收起</div>
-        <div class="hint">已加入的学生不受影响；需要让新同学扫码时点下方按钮。若要禁止旧码继续加入，请点顶栏「刷新课堂码」。</div>
-        <button type="button" class="btn primary" id="btnShowJoin">显示课堂码 / 二维码</button>
       </div>
       <div class="mini-stats">
         <div><b id="miniOnline">0</b><span>在线</span></div>

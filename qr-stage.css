@@ -89,6 +89,9 @@ select option{background:#0b2234; color:#e8f4fc}
   padding:14px 18px 18px; height:calc(100vh - 64px); min-height:0;
 }
 .col{overflow:auto; min-height:0}
+/* 收起课堂码后：左栏让出，中栏（题目/统计/发布）与右栏（弹幕墙）一起放大 */
+.live-grid.join-off{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.live-grid.join-off .col.left{display:none}
 .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:16px;
   box-shadow:0 10px 30px rgba(0,0,0,.18)}
 
@@ -102,11 +105,6 @@ select option{background:#0b2234; color:#e8f4fc}
 /* 左栏：课堂码 + 二维码（可收起） */
 .join-head{display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-bottom:2px}
 .join-head .hint{margin-right:auto; font-size:12px; color:var(--muted)}
-.join-collapsed{display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center;
-  padding:26px 10px; margin:6px 0 4px; border:1px dashed var(--line); border-radius:12px; background:rgba(255,255,255,.02)}
-.join-collapsed .label{font-size:13px; color:#9fd8ea; letter-spacing:.08em}
-.join-collapsed .hint{font-size:12px; color:var(--muted); line-height:1.6; max-width:280px}
-.join-collapsed .btn{width:100%}
 .code-box{text-align:center; padding:6px 0 10px}
 .label{font-size:12px; color:var(--muted); letter-spacing:.18em}
 .code{font-family:"Consolas","SF Mono",ui-monospace,monospace; font-size:46px; font-weight:800; letter-spacing:.18em;
@@ -222,12 +220,14 @@ select option{background:#0b2234; color:#e8f4fc}
 
 @media (max-width:1180px){
   .live-grid{grid-template-columns:320px minmax(0,1fr); height:auto; overflow:visible}
+  .live-grid.join-off{grid-template-columns:1fr}
   .live-grid .col{overflow:visible}
   .live-grid .right{grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:0 18px}
   .live-grid .right .roster-box{grid-column:1 / -1}
 }
 @media (max-width:820px){
   .live-grid{grid-template-columns:1fr}
+  .live-grid.join-off{grid-template-columns:1fr}
   .live-grid .right{grid-template-columns:1fr}
   .topbar{padding:0 12px; gap:8px; overflow-x:auto}
   .brand{font-size:16px}
